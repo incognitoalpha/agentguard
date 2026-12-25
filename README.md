@@ -8,13 +8,15 @@ See [`docs/prd.md`](docs/prd.md) for the full PRD and build plan.
 
 ## Current status
 
-Work is at **Gate 0 (end of Phase 1)**.
+**Gate 0 passed on Algorand TestNet** (end of Phase 1). Phase 2 has not been started.
 
-- **T0.1 Project** — done: pnpm workspace, pinned dependencies, AlgoKit/Node/pnpm installed.
-- **T0.2 Accounts** — accounts created; **blocked** on TestNet ALGO funding (Lora/AlgoKit dispenser requires Auth0 login). Circle USDC also needs each account to be opted into USDC first (0.1 ALGO min-balance each).
-- **T0.3 Baseline x402** — API server + stock `@x402/avm` client written; TC-01 waiting on funding.
-- **T1.1 / T1.2** — stub `PolicyApp`, vault LogicSig, three-transaction group builder and custom `GuardedAvmScheme` are implemented and **pass on AlgoKit LocalNet** (`pnpm localnet:spike`). Hosted GoPlausible verify/settle (TC-02) is waiting on TestNet funding.
-- See the Build Log in `docs/prd.md` for details.
+- **T0.1 Project** — done.
+- **T0.2 Accounts** — done: four TestNet accounts, funded with ALGO; OWNER/SELLER/ATTACKER opted into USDC (ASA 10458941).
+- **T0.3 Baseline x402** — done (TC-01): HTTP 200 from `/weather`, settlement tx `S4GDR7IOF4RVRSU77OK6FDXDILGONPM4EV7354OHO62JHPPAAPHA`.
+- **T1.1 Minimal guard** — done: `PolicyApp` APP_ID `782016584`, vault LogicSig `TKRDJXS2EW65DCEKMEIFP7OTYZASRYE7J2TIYRFMA4AGMHCK2NNSRNAYEE`, vault opted in and funded with 0.1 USDC. LocalNet spike also passes (`pnpm localnet:spike`).
+- **T1.2 Custom client scheme** — done (TC-02): guarded three-transaction payment verified and settled through hosted GoPlausible; settlement tx `XRKA3CDOLGJFKSUJ3Q55NGN777QVPF6WZZYOG7TGT2CPCAZCQ7RQ` (round 70556880, group fee payer + `authorize()` + vault USDC transfer).
+- **T1.3 Decide** — Gate 0 passed; continue with this design.
+- See the Build Log in `docs/prd.md` for full details and tx IDs.
 
 ## Layout
 
@@ -50,7 +52,7 @@ pnpm accounts:show          # prints public addresses + balances (no secrets)
 
 1. Fund **OWNER, AGENT, SELLER, ATTACKER** with TestNet ALGO (e.g. https://lora.algokit.io/testnet/fund).
 2. `pnpm usdc:opt-in` — opts OWNER, SELLER and ATTACKER into USDC (each pays its own 0.001 ALGO fee).
-3. Send TestNet USDC from https://faucet.circle.com/ (Algorand Testnet) to **OWNER**; OWNER later distributes to seller/vault.
+3. Send TestNet USDC from https://faucet.circle.com/ (Algorand Testnet) to an opted-in account. The faucet is rate-limited per address and may take a few minutes to deliver; if OWNER is rate-limited, fund SELLER and run `pnpm usdc:seed-owner` to move 0.5 USDC to OWNER.
 4. `pnpm deploy:testnet` — deploys stub `PolicyApp`, compiles vault LogicSig with real `APP_ID`/`USDC_ASA_ID`, writes `APP_ID` + `VAULT_ADDRESS` to `.env`.
 5. `pnpm vault:setup` — funds vault ALGO, opts vault into USDC via fee-pooled group, calls `set_vault`, transfers 0.1 USDC into the vault.
 6. `pnpm tc01` — baseline x402 payment from OWNER wallet (`GET /weather`, $0.005 USDC); saves `artifacts/tc01-baseline.json`.

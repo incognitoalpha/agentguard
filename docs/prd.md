@@ -149,26 +149,26 @@ Owner actions in the dashboard are signed with a wallet. The owner mnemonic is u
 - [x] **T0.1 Project**
   - [x] Create the repo structure, `.gitignore`, `.env.example`
   - [x] Install AlgoKit, Node LTS, pnpm
-- [!] **T0.2 Accounts** (blocked on TestNet ALGO faucet login; see Build Log)
+- [x] **T0.2 Accounts**
   - [x] Create owner, agent, seller and attacker TestNet accounts
-  - [!] Fund with TestNet ALGO (https://lora.algokit.io/testnet/fund)
-  - [!] Opt owner, seller and attacker into USDC; get USDC from https://faucet.circle.com/
-- [!] **T0.3 Baseline x402** (code written; TC-01 blocked on T0.2)
-  - [!] Build the official tutorial's server and client
-  - [!] Pay `/weather` from a normal wallet and save the transaction ID (TC-01)
+  - [x] Fund with TestNet ALGO (https://lora.algokit.io/testnet/fund)
+  - [x] Opt owner, seller and attacker into USDC; get USDC from https://faucet.circle.com/
+- [x] **T0.3 Baseline x402**
+  - [x] Build the official tutorial's server and client
+  - [x] Pay `/weather` from a normal wallet and save the transaction ID (TC-01)
 
 ## 5. Phase 1: Gate 0, compatibility spike
 
 This is the biggest technical risk. Keep the code small.
 
-- [!] **T1.1 Minimal guard** (LocalNet spike passed; TestNet blocked on T0.2)
+- [x] **T1.1 Minimal guard**
   - [x] Write a stub app and LogicSig that require the grouped app call
-  - [!] Opt the vault into USDC and fund it
-- [!] **T1.2 Custom client scheme** (LocalNet spike + x402 payload check passed; TestNet TC-02 blocked on T0.2)
+  - [x] Opt the vault into USDC and fund it
+- [x] **T1.2 Custom client scheme**
   - [x] Build the three-transaction group with correct pooled fee and `paymentIndex`
-  - [!] Submit through the facilitator's verify and settle (TC-02)
-- [!] **T1.3 Decide** (Gate 0 pending TC-02)
-  - [!] Record the result in the Build Log
+  - [x] Submit through the facilitator's verify and settle (TC-02)
+- [x] **T1.3 Decide**
+  - [x] Record the result in the Build Log
 
 **If Gate 0 passes:** continue with this design.
 **If it fails:** use Plan B. PolicyApp releases capped amounts from escrow to a small agent wallet, which pays with standard x402. The caps on releases stay on-chain, but the recipient allow-list is checked only off-chain. Update sections 3, 9 and 12 to say exactly that, and ask the human before continuing.
@@ -219,8 +219,8 @@ This is the biggest technical risk. Keep the code small.
 
 | Done | ID | Test | Expected result |
 |---|---|---|---|
-| [ ] | TC-01 | Standard x402 payment | 200, transaction ID |
-| [ ] | TC-02 | Guarded three-transaction payment via facilitator | Settles on TestNet |
+| [x] | TC-01 | Standard x402 payment | 200, transaction ID |
+| [x] | TC-02 | Guarded three-transaction payment via facilitator | Settles on TestNet |
 | [ ] | TC-03 | Non-owner changes policy | Rejected |
 | [ ] | TC-04 | Second `set_vault`, or app update/delete | Rejected |
 | [ ] | TC-05 | Amount equal to per-payment cap | Succeeds |
@@ -296,3 +296,8 @@ If the model refuses the injected instruction during the demo, say so and use sc
 | 2026-12-25 | T0.3 | Hono API (`/weather`, $0.005) + stock `@x402/avm` client written; `[!]` TC-01 not run yet (blocked on T0.2 funding). |
 | 2026-12-25 | T1.1 | Stub `PolicyApp` + vault LogicSig compiled; `[!]` LocalNet spike passed (deploy, vault fee-pooled opt-in/fund, 3-txn group settle, attacker and no-authorize rejections) but TestNet deploy/opt-in/fund is blocked on T0.2. |
 | 2026-12-25 | T1.2 | `buildGuardedPaymentGroup` + `GuardedAvmScheme` validated on LocalNet and through `x402Client` payload check (3 txns, pooled fee 3000, `paymentIndex=2`); `[!]` hosted GoPlausible verify/settle (TC-02) blocked on T0.2. |
+| 2026-12-25 | T0.2 (done) | Human funded OWNER 2 ALGO, AGENT/SELLER/ATTACKER 0.5 ALGO each after Lora Auth0 login. `pnpm usdc:opt-in` opted OWNER/SELLER/ATTACKER into ASA 10458941 (txs `RKYCVNWV…`, `F3NPXQTW…`, `3AHFFFA2…`). Circle faucet returned "Limit exceeded" for OWNER (earlier pre-opt-in request used its slot) and delivered 20 USDC to SELLER after a short delay; SELLER sent 0.5 USDC to OWNER (tx `JCSU5PBYLWOVL2IMQYCR3HFILQMXYL42RCRJ2CGGAQEHM4SBMOCQ`). |
+| 2026-12-25 | T0.3 (done) | Baseline x402 via local `@x402/hono` `/weather` ($0.005) and stock `@x402/avm` `ExactAvmScheme` client: HTTP 200, settled through hosted GoPlausible, tx `S4GDR7IOF4RVRSU77OK6FDXDILGONPM4EV7354OHO62JHPPAAPHA` round 70556875; owner −5000, seller +5000 atomic USDC. Artifact `artifacts/tc01-baseline.json` (TC-01 passed). |
+| 2026-12-25 | T1.1 (done) | TestNet deploy: `PolicyApp` APP_ID `782016584` (create tx `2NIDP4YOFB54X2ENCUBEQBBHPYN34YMSJ7IPSJCGKGIBVZ6MXM2A`); vault LogicSig compiled with APP_ID `782016584` / USDC_ASA_ID `10458941` → `TKRDJXS2EW65DCEKMEIFP7OTYZASRYE7J2TIYRFMA4AGMHCK2NNSRNAYEE`; vault funded 0.5 ALGO (`S2UCHDND…`), fee-pooled opt-in with vault fee 0 (`2H2R62X4…`), `set_vault` (`KBVFMBWV…`), vault funded 0.1 USDC (`ZM6TE4PN…`). LocalNet spike still passes. |
+| 2026-12-25 | T1.2 (done) | TC-02 through `x402Client` + `GuardedAvmScheme` + `wrapFetchWithPayment` against hosted GoPlausible: HTTP 200, `settlement.success=true`, payer = vault. Group `YD4g7sqLppLFWa0vvnpaNz7HQyWSKTZu/feWkBr+FkQ=` confirmed round 70556880: fee payer `ZMFK2OI7…` pay 0 fee 3000 (`C73CCOHN…`) + `PolicyApp.authorize()` by AGENT fee 0 (`CC6HOO6E…`, selector `b816bf32`) + vault USDC axfer 5000 to SELLER fee 0 (`XRKA3CDOLGJFKSUJ3Q55NGN777QVPF6WZZYOG7TGT2CPCAZCQ7RQ`). Seller +5000, vault −5000, app `spent` 0→5000. Artifact `artifacts/tc02-gate0.json` (TC-02 passed). |
+| 2026-12-25 | T1.3 (done) | **Gate 0 PASSED on Algorand TestNet** with the hosted GoPlausible facilitator. Continue with this design. Stopped after Gate 0; Phase 2 not started. Pinned versions confirmed working: `@x402/*` 2.35.0, `algosdk` 3.9.0, `@algorandfoundation/algokit-utils` 10.0.0-alpha.46, `hono` 4.13.28, `tsx` 4.23.16, TypeScript 5.9.3. |
