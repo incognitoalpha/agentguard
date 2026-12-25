@@ -3,9 +3,28 @@ import type { PaymentRequirements } from '@x402/core/types';
 
 export const AUTHORIZE_SIGNATURE = 'authorize()void';
 export const OWNER_WITHDRAW_SIGNATURE = 'owner_withdraw()void';
+export const OWNER_WITHDRAW_ALGO_SIGNATURE = 'owner_withdraw_algo()void';
 
 export const AUTHORIZE_SELECTOR = algosdk.ABIMethod.fromSignature(AUTHORIZE_SIGNATURE).getSelector();
 export const OWNER_WITHDRAW_SELECTOR = algosdk.ABIMethod.fromSignature(OWNER_WITHDRAW_SIGNATURE).getSelector();
+export const OWNER_WITHDRAW_ALGO_SELECTOR = algosdk.ABIMethod.fromSignature(OWNER_WITHDRAW_ALGO_SIGNATURE).getSelector();
+
+/**
+ * BoxMap key for `allow: BoxMap[arc4.Address, arc4.Bool]` in PolicyApp:
+ * the literal prefix `allow:` followed by the 32-byte address.
+ */
+export function allowBoxName(receiver: string): Uint8Array {
+  const prefix = new TextEncoder().encode('allow:');
+  const publicKey = algosdk.decodeAddress(receiver).publicKey;
+  const name = new Uint8Array(prefix.length + publicKey.length);
+  name.set(prefix, 0);
+  name.set(publicKey, prefix.length);
+  return name;
+}
+
+export function allowBoxReference(appId: bigint, receiver: string): { appIndex: bigint; name: Uint8Array } {
+  return { appIndex: appId, name: allowBoxName(receiver) };
+}
 
 export type GuardedGroupConfig = {
   algod: algosdk.Algodv2;
@@ -68,6 +87,7 @@ export async function buildGuardedPaymentGroup(config: GuardedGroupConfig): Prom
     sender: agent.addr.toString(),
     appIndex: config.appId,
     appArgs: [AUTHORIZE_SELECTOR],
+    boxes: [allowBoxReference(config.appId, requirements.payTo)],
     suggestedParams: zeroFeeParams,
     note: new TextEncoder().encode(`x402-authorize-${stamp}`),
   });

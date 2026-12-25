@@ -15,6 +15,7 @@
     "tc01": "tsx scripts/tc01-baseline.ts",
     "tc02": "tsx scripts/tc02-gate0.ts",
     "localnet:spike": "tsx scripts/localnet-spike.ts",
+    "contracts:test": "tsx --test --test-concurrency=1 contracts/tests/policy.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "pnpm": {

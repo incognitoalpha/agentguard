@@ -180,13 +180,13 @@ This is the biggest technical risk. Keep the code small.
 
 ## 6. Phase 2: Contracts
 
-- [ ] **T2.1 PolicyApp**
-  - [ ] State, creation and owner methods (TC-03, TC-04)
-  - [ ] `authorize()` checks (TC-05 to TC-12)
-  - [ ] `owner_withdraw()` USDC and `owner_withdraw_algo()` ALGO withdrawals (TC-13, TC-13b)
-- [ ] **T2.2 Vault LogicSig**
-  - [ ] Opt-in, payment and USDC/ALGO withdrawal paths
-  - [ ] Safety field checks (TC-14 to TC-17)
+- [x] **T2.1 PolicyApp**
+  - [x] State, creation and owner methods (TC-03, TC-04)
+  - [x] `authorize()` checks (TC-05 to TC-12)
+  - [x] `owner_withdraw()` USDC and `owner_withdraw_algo()` ALGO withdrawals (TC-13, TC-13b)
+- [x] **T2.2 Vault LogicSig**
+  - [x] Opt-in, payment and USDC/ALGO withdrawal paths
+  - [x] Safety field checks (TC-14 to TC-17)
 - [ ] **T2.3 Deployment**
   - [ ] `scripts/setup`: deploy, fund box balance, compile vault, set vault, opt in, fund, set policy
   - [ ] `scripts/reset`: fresh deployment with zero spend for demos
@@ -226,22 +226,22 @@ This is the biggest technical risk. Keep the code small.
 |---|---|---|---|
 | [x] | TC-01 | Standard x402 payment | 200, transaction ID |
 | [x] | TC-02 | Guarded three-transaction payment via facilitator | Settles on TestNet |
-| [ ] | TC-03 | Non-owner changes policy | Rejected |
-| [ ] | TC-04 | Second `set_vault`, or app update/delete | Rejected |
-| [ ] | TC-05 | Amount equal to per-payment cap | Succeeds |
-| [ ] | TC-06 | Amount one unit above cap | Rejected |
-| [ ] | TC-07 | Payments reaching exactly the daily cap, then one more | Last one rejected |
-| [ ] | TC-08 | First payment on a new UTC day (local test with controlled time) | Spend resets |
-| [ ] | TC-09 | Recipient not on allow-list, or removed | Rejected |
-| [ ] | TC-10 | Paused, then unpaused | Rejected, then succeeds |
-| [ ] | TC-11 | Expired policy | Rejected |
-| [ ] | TC-12 | `authorize` called by a non-agent, or with another asset or sender | Rejected |
-| [ ] | TC-13 | Owner withdraws USDC, including while paused; non-owner tries | Owner succeeds; other rejected |
-| [ ] | TC-13b | Owner withdraws ALGO, including while paused; non-owner tries | Owner succeeds; other rejected |
-| [ ] | TC-14 | Vault transfer with no app call | Rejected |
-| [ ] | TC-15 | One `authorize` with two vault transfers | Rejected |
-| [ ] | TC-16 | Rekey, asset close-out or non-zero vault fee | Rejected |
-| [ ] | TC-17 | Call to a different app ID in the group | Rejected |
+| [x] | TC-03 | Non-owner changes policy | Rejected |
+| [x] | TC-04 | Second `set_vault`, or app update/delete | Rejected |
+| [x] | TC-05 | Amount equal to per-payment cap | Succeeds |
+| [x] | TC-06 | Amount one unit above cap | Rejected |
+| [x] | TC-07 | Payments reaching exactly the daily cap, then one more | Last one rejected |
+| [x] | TC-08 | First payment on a new UTC day (local test with controlled time) | Spend resets |
+| [x] | TC-09 | Recipient not on allow-list, or removed | Rejected |
+| [x] | TC-10 | Paused, then unpaused | Rejected, then succeeds |
+| [x] | TC-11 | Expired policy | Rejected |
+| [x] | TC-12 | `authorize` called by a non-agent, or with another asset or sender | Rejected |
+| [x] | TC-13 | Owner withdraws USDC, including while paused; non-owner tries | Owner succeeds; other rejected |
+| [x] | TC-13b | Owner withdraws ALGO, including while paused; non-owner tries | Owner succeeds; other rejected |
+| [x] | TC-14 | Vault transfer with no app call | Rejected |
+| [x] | TC-15 | One `authorize` with two vault transfers | Rejected |
+| [x] | TC-16 | Rekey, asset close-out or non-zero vault fee | Rejected |
+| [x] | TC-17 | Call to a different app ID in the group | Rejected |
 | [ ] | TC-18 | Blocked payment | Readable reason, spend unchanged |
 | [ ] | TC-19 | Unpaid request | 402 with price, asset, recipient |
 | [ ] | TC-20 | Replay a used payment header | No second charge, no free data |
@@ -307,3 +307,6 @@ If the model refuses the injected instruction during the demo, say so and use sc
 | 2026-12-25 | T1.1 (done) | TestNet deploy: `PolicyApp` APP_ID `782016584` (create tx `2NIDP4YOFB54X2ENCUBEQBBHPYN34YMSJ7IPSJCGKGIBVZ6MXM2A`); vault LogicSig compiled with APP_ID `782016584` / USDC_ASA_ID `10458941` → `TKRDJXS2EW65DCEKMEIFP7OTYZASRYE7J2TIYRFMA4AGMHCK2NNSRNAYEE`; vault funded 0.5 ALGO (`S2UCHDND…`), fee-pooled opt-in with vault fee 0 (`2H2R62X4…`), `set_vault` (`KBVFMBWV…`), vault funded 0.1 USDC (`ZM6TE4PN…`). LocalNet spike still passes. |
 | 2026-12-25 | T1.2 (done) | TC-02 through `x402Client` + `GuardedAvmScheme` + `wrapFetchWithPayment` against hosted GoPlausible: HTTP 200, `settlement.success=true`, payer = vault. Group `YD4g7sqLppLFWa0vvnpaNz7HQyWSKTZu/feWkBr+FkQ=` confirmed round 70556880: fee payer `ZMFK2OI7…` pay 0 fee 3000 (`C73CCOHN…`) + `PolicyApp.authorize()` by AGENT fee 0 (`CC6HOO6E…`, selector `b816bf32`) + vault USDC axfer 5000 to SELLER fee 0 (`XRKA3CDOLGJFKSUJ3Q55NGN777QVPF6WZZYOG7TGT2CPCAZCQ7RQ`). Seller +5000, vault −5000, app `spent` 0→5000. Artifact `artifacts/tc02-gate0.json` (TC-02 passed). |
 | 2026-12-25 | T1.3 (done) | **Gate 0 PASSED on Algorand TestNet** with the hosted GoPlausible facilitator. Continue with this design. Stopped after Gate 0; Phase 2 not started. Pinned versions confirmed working: `@x402/*` 2.35.0, `algosdk` 3.9.0, `@algorandfoundation/algokit-utils` 10.0.0-alpha.46, `hono` 4.13.28, `tsx` 4.23.16, TypeScript 5.9.3. |
+| 2026-12-25 | Gate 0 vault audit | Pre-Phase-2 audit of the disposable Gate 0 stub: attacker `authorize()`/`owner_withdraw()` rejected, vault transfer without app call rejected, vault ALGO payment rejected; the stub agent could pay an arbitrary receiver and owner swept the 0.1 USDC (expected for the stub). Old vault's 0.5 ALGO is locked because the stub only accepted asset transfers; fresh Phase 2 deployment will use a new APP_ID/vault. Artifact `artifacts/gate0-vault-audit.json`. |
+| 2026-12-25 | T2.1 (done) | Full `PolicyApp` (caps, UTC-day spend, allow-list BoxMap, expiry, pause, owner USDC/ALGO withdrawals, update/delete/clear rejected). `pnpm contracts:test` on LocalNet: TC-03..TC-12, TC-13, TC-13b pass. Notes: BoxMap writes (`add_recipient`/`remove_recipient`) need the `allow:<addr>` box reference on the app call; TC-08 advances time with `setBlockOffsetTimestamp` and first confirms the new-day block with a zero-amount payment. |
+| 2026-12-25 | T2.2 (done) | Vault LogicSig adds the owner-only ALGO withdrawal path and fixed the `Application(app_id)` check. `pnpm contracts:test` on LocalNet: TC-14..TC-17 pass (no app call, one authorize/two transfers, rekey/asset close/non-zero vault fee, other app ID in group). Guard group builder now includes the `allow:<payTo>` box reference on `authorize()`. All 15 LocalNet tests pass (`pnpm contracts:test`, 133s). |

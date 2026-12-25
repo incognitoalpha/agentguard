@@ -90,30 +90,43 @@ export function algokitEnvPath(): string {
   ].join(';');
 }
 
+/** Compiles contracts/policy_app.py into contracts/<outDir> (default contracts/artifacts). */
+export function compilePolicyApp(outDir = 'artifacts'): { approvalProgram: Uint8Array; clearProgram: Uint8Array } {
+  const absOut = resolve(REPO_ROOT, 'contracts', outDir);
+  mkdirSync(absOut, { recursive: true });
+  const envPath = algokitEnvPath();
+  execFileSync(
+    'algokit',
+    ['compile', 'py', 'contracts/policy_app.py', '--out-dir', outDir, '--output-bytecode'],
+    { cwd: REPO_ROOT, env: { ...process.env, Path: envPath, PATH: envPath }, stdio: 'pipe' },
+  );
+  const approval = resolve(absOut, 'PolicyApp.approval.bin');
+  const clear = resolve(absOut, 'PolicyApp.clear.bin');
+  if (!existsSync(approval) || !existsSync(clear)) {
+    throw new Error(`PolicyApp compile finished but approval/clear bytecode is missing in ${absOut}`);
+  }
+  return {
+    approvalProgram: new Uint8Array(readFileSync(approval)),
+    clearProgram: new Uint8Array(readFileSync(clear)),
+  };
+}
+
 /** Compiles contracts/policy_app.py into contracts/artifacts/ if not already built. */
 export function compilePolicyAppIfMissing(): void {
   const approval = resolve(CONTRACT_ARTIFACTS_DIR, 'PolicyApp.approval.bin');
   const clear = resolve(CONTRACT_ARTIFACTS_DIR, 'PolicyApp.clear.bin');
   if (existsSync(approval) && existsSync(clear)) return;
-  mkdirSync(CONTRACT_ARTIFACTS_DIR, { recursive: true });
-  const envPath = algokitEnvPath();
-  execFileSync(
-    'algokit',
-    ['compile', 'py', 'contracts/policy_app.py', '--out-dir', 'artifacts', '--output-bytecode'],
-    { cwd: REPO_ROOT, env: { ...process.env, Path: envPath, PATH: envPath }, stdio: 'pipe' },
-  );
-  if (!existsSync(approval) || !existsSync(clear)) {
-    throw new Error('PolicyApp compile finished but approval/clear bytecode is missing');
-  }
+  compilePolicyApp('artifacts');
 }
 
 /**
  * Compiles contracts/vault_lsig.py with the real APP_ID / USDC_ASA_ID template
- * values into contracts/artifacts/vault_lsig.bin and returns the LogicSig.
+ * values into contracts/<outDir>/vault_lsig.bin and returns the LogicSig.
  * NOTE: algokit resolves --out-dir relative to the contract's directory.
  */
-export function compileVaultLsig(appId: bigint, usdcAsaId: bigint): algosdk.LogicSigAccount {
-  mkdirSync(CONTRACT_ARTIFACTS_DIR, { recursive: true });
+export function compileVaultLsigTo(appId: bigint, usdcAsaId: bigint, outDir = 'artifacts'): algosdk.LogicSigAccount {
+  const absOut = resolve(REPO_ROOT, 'contracts', outDir);
+  mkdirSync(absOut, { recursive: true });
   const envPath = algokitEnvPath();
   execFileSync(
     'algokit',
@@ -122,7 +135,7 @@ export function compileVaultLsig(appId: bigint, usdcAsaId: bigint): algosdk.Logi
       'py',
       'contracts/vault_lsig.py',
       '--out-dir',
-      'artifacts',
+      outDir,
       '-T',
       `APP_ID=${appId}`,
       '-T',
@@ -131,10 +144,14 @@ export function compileVaultLsig(appId: bigint, usdcAsaId: bigint): algosdk.Logi
     ],
     { cwd: REPO_ROOT, env: { ...process.env, Path: envPath, PATH: envPath }, stdio: 'pipe' },
   );
-  const bytecodePath = resolve(CONTRACT_ARTIFACTS_DIR, 'vault_lsig.bin');
+  const bytecodePath = resolve(absOut, 'vault_lsig.bin');
   if (!existsSync(bytecodePath)) throw new Error(`vault bytecode missing at ${bytecodePath}`);
   const program = new Uint8Array(readFileSync(bytecodePath));
   return new algosdk.LogicSigAccount(program);
+}
+
+export function compileVaultLsig(appId: bigint, usdcAsaId: bigint): algosdk.LogicSigAccount {
+  return compileVaultLsigTo(appId, usdcAsaId, 'artifacts');
 }
 
 export type GlobalStateEntry = { uint?: bigint; bytes?: Uint8Array };
