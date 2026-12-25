@@ -16,9 +16,8 @@ See [`docs/prd.md`](docs/prd.md) for the full PRD, test cases and build log.
 
 ## Current status
 
-- **Phases 0–3 complete** on Algorand TestNet except the LLM loop, which is implemented but **not yet run against a real LLM because `LLM_API_KEY` is empty** (`[!]` in the PRD). Scripted mode is the no-LLM demo backup.
-- **Phase 4 built and tested** except **public URL deployment**, which is blocked pending hosting credentials/CLIs (`[!]` in the PRD).
-- Test cases **TC-01..TC-25 pass** against real TestNet algod/facilitator; TC-26 (`pnpm run tc26`) is the fresh-clone verification. Full details, tx IDs and artifacts are in the Build Log in [`docs/prd.md`](docs/prd.md).
+- **Phases 0–4 built and tested on TestNet** except two blocked items: the LLM loop is implemented but **not yet run against a real LLM because `LLM_API_KEY` is empty**, and **public URL deployment is not done** because no hosting credentials/CLIs are available in this environment (both are `[!]` in the PRD). Scripted mode is the no-LLM demo backup, and the local dashboard/API/agent stack is ready for deployment.
+- Test cases **TC-01..TC-26 pass** against real TestNet algod/facilitator, including TC-26 fresh-clone verification (`pnpm run tc26`). Full details, tx IDs and artifacts are in the Build Log in [`docs/prd.md`](docs/prd.md).
 - The LocalNet contract tests pass all 15 scenarios (TC-03..TC-17).
 
 | Area | Status | Notes |
@@ -31,9 +30,9 @@ See [`docs/prd.md`](docs/prd.md) for the full PRD, test cases and build log.
 | T3.3 Agent | scripted done; LLM `[!]` | TC-21/TC-22 scripted run; 3 allowed + 1 blocked, attacker unchanged; LLM needs `LLM_API_KEY` |
 | T4.1 Dashboard | done | TC-23 pause blocks next payment, withdraw USDC/ALGO, edit policy, add/remove recipient, unpause; wallet-signed owner legs |
 | T4.2 Attack script | done | TC-24 11 raw-key attacks all rejected, zero funds moved |
-| T4.3 Polish | partial | loading/empty/error states done + TC-25 facilitator outage handled; **public URLs `[!]`** |
+| T4.3 Polish + fresh clone | done; deploy `[!]` | loading/empty/error states, TC-25 facilitator outage all pass; TC-26 fresh clone follows README + runs demo; **public URLs not deployed (needs hosting credentials)** |
 
-Current TestNet deployment: `APP_ID=782033776`, vault `7NCPGY5FSYKQAY5B4JMW7S6YU32OLT6NR2WE2UCY3T3GGKTZBSNFQWHFLY`, policy **0.02 USDC per payment / 0.05 USDC per day / expires 2027-01-01T14:00:22Z**, allow-list only SELLER. See `artifacts/` (gitignored) for recorded run outputs.
+Current TestNet deployment: `APP_ID=782033776`, vault `7NCPGY5FSYKQAY5B4JMW7S6YU32OLT6NR2WE2UCY3T3GGKTZBSNFQWHFLY`, policy **0.02 USDC per payment / 0.05 USDC per day / expires 2027-01-01T14:00:22Z**, allow-list only SELLER. After TC-26 `spent_today=42000` atomic USDC (0.042 of 0.05; **0.008 USDC of daily headroom left today**), vault ≈0.256 USDC. Run `pnpm run reset` for a clean demo state once OWNER is topped up. See `artifacts/` (gitignored) for recorded run outputs.
 
 ## Layout
 
@@ -110,7 +109,7 @@ Note: use `pnpm run setup` / `pnpm run reset` — bare `pnpm setup` is a built-i
 
 `reset` first sweeps USDC and withdrawable ALGO from the previous Phase 2 vault back to OWNER using `owner_withdraw()` / `owner_withdraw_algo()` (leaving the vault's 0.2 ALGO minimum balance, and skipping legacy stub vaults whose bytecode does not match), then runs the same fresh deployment with `spent_today=0` and writes `artifacts/reset.json`. A previous deployment can only be reclaimed if `contracts/artifacts/vault_lsig.bin` matches it or it can be recompiled from `vault_lsig.py` with the old `APP_ID` (true for all Phase 2 deployments).
 
-**ALGO budget per fresh deployment:** each deployment permanently locks about 0.90 ALGO (0.4495 creator app minimum balance + 0.25 app account funding + 0.2 old vault minimum balance) plus ~0.008 ALGO in fees, and needs about **1.07 ALGO of free OWNER balance** at deployment time. Reclaiming the previous vault recovers ALGO above its 0.2 ALGO minimum. At the time of writing OWNER has only about 0.055 ALGO above its minimum balance, so **top up OWNER via the TestNet faucet before running `pnpm run reset` or a live demo rehearsal**. Optional env overrides: `APP_FUNDING`, `VAULT_ALGO_FUNDING`, `VAULT_USDC_FUNDING`.
+**ALGO budget per fresh deployment:** each deployment permanently locks about 0.90 ALGO (0.4495 creator app minimum balance + 0.25 app account funding + 0.2 old vault minimum balance) plus ~0.008 ALGO in fees, and needs about **1.07 ALGO of free OWNER balance** at deployment time. Reclaiming the previous vault recovers ALGO above its 0.2 ALGO minimum. At the time of writing OWNER has only about 0.053 ALGO above its minimum balance, so **top up OWNER via the TestNet faucet before running `pnpm run reset` or a live demo rehearsal**. Optional env overrides: `APP_FUNDING`, `VAULT_ALGO_FUNDING`, `VAULT_USDC_FUNDING`.
 
 If an existing PolicyApp runs out of box MBR headroom when adding allow-list recipients (each `allow:` box needs 18,100 microALGO), top up the app account from OWNER: `pnpm app:fund [microAlgo]` (default 50,000; records tx id in output).
 
@@ -214,10 +213,10 @@ If the model refuses the injected instruction during an LLM demo, say so and use
 pnpm run tc23    # dashboard HTTP API: pause -> blocked payment -> withdraw USDC/ALGO -> policy edit -> recipients -> negative tests -> unpause -> paid request (spends 0.005 USDC; requires unpaused starting state)
 pnpm run attack  # TC-24 raw-key attacks, all rejected, no spend
 pnpm run tc25    # TC-25 facilitator outage scenarios (no spend)
-pnpm run tc26    # TC-26 fresh-clone verification (see below; spends 0.016 USDC on the demo run)
+pnpm run tc26    # TC-26 fresh-clone verification (spends 0.016 USDC + 0.002 ALGO fees on the demo run; needs 0.016 USDC of daily-cap headroom)
 ```
 
-`pnpm run tc26` clones the committed repo into a temp folder, copies `.env`, and follows the README from scratch: `pnpm install`, `pnpm run contracts:build`, `pnpm run dashboard:build`, typechecks, starts the API/agent/dashboard from the clone, runs the scripted demo and pause/unpause through the dashboard HTTP API, and runs `pnpm run attack`. It writes `artifacts/tc26-fresh-clone.json` and refuses to run if the daily cap headroom is insufficient for the 0.016 USDC scripted run.
+`pnpm run tc26` clones the committed repo into a temp folder (verified with commit `6d210d0`), copies `.env`, and follows the README from scratch: `pnpm install --frozen-lockfile`, `pnpm run contracts:build`, `pnpm run dashboard:build`, both typechecks, `pnpm run tc19`, starts the API/agent/dashboard from the clone, runs the scripted demo via `POST /run` and checks the dashboard feed + on-chain spend, runs `pnpm run attack` from the clone, pauses and unpauses through the cloned dashboard HTTP API (with a scripted run blocked while paused), and checks `git status` in the clone stays clean. Result: `artifacts/tc26-fresh-clone.json`.
 
 ## Known limitations
 
