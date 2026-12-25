@@ -8,6 +8,7 @@
     "accounts:show": "tsx scripts/show-accounts.ts",
     "api:dev": "pnpm --filter @agentguard/api dev",
     "guard:build": "pnpm --filter @agentguard/guard build",
+    "contracts:build": "tsx scripts/build-contracts.ts",
     "app:fund": "tsx scripts/fund-app.ts",
     "usdc:opt-in": "tsx scripts/opt-in-usdc.ts",
     "usdc:seed-owner": "tsx scripts/seed-owner-usdc.ts",
@@ -29,6 +30,7 @@
     "tc23": "tsx scripts/tc23-dashboard.ts",
     "attack": "tsx scripts/attack.ts",
     "tc25": "tsx scripts/tc25-facilitator-down.ts",
+    "tc26": "tsx scripts/tc26-fresh-clone.ts",
     "contracts:test": "tsx --test --test-concurrency=1 contracts/tests/policy.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },

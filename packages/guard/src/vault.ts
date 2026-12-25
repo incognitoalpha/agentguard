@@ -8,7 +8,17 @@ export function vaultBytecodePath(): string {
 }
 
 export function loadVaultLsig(bytecodePath = vaultBytecodePath()): algosdk.LogicSigAccount {
-  const program = new Uint8Array(readFileSync(bytecodePath));
+  let program: Uint8Array;
+  try {
+    program = new Uint8Array(readFileSync(bytecodePath));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      throw new Error(
+        `Vault LogicSig bytecode is missing at ${bytecodePath}. Run \`pnpm run contracts:build\` to compile it for the APP_ID in .env, or \`pnpm run setup\` / \`pnpm run reset\` to deploy.`,
+      );
+    }
+    throw error;
+  }
   return new algosdk.LogicSigAccount(program);
 }
 
