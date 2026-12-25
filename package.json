@@ -10,11 +10,10 @@
     "guard:build": "pnpm --filter @agentguard/guard build",
     "usdc:opt-in": "tsx scripts/opt-in-usdc.ts",
     "usdc:seed-owner": "tsx scripts/seed-owner-usdc.ts",
-    "deploy:testnet": "tsx scripts/deploy-testnet.ts",
-    "vault:setup": "tsx scripts/setup-vault.ts",
+    "setup": "tsx scripts/setup.ts",
+    "reset": "tsx scripts/reset.ts",
     "tc01": "tsx scripts/tc01-baseline.ts",
     "tc02": "tsx scripts/tc02-gate0.ts",
-    "localnet:spike": "tsx scripts/localnet-spike.ts",
     "contracts:test": "tsx --test --test-concurrency=1 contracts/tests/policy.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },

@@ -32,7 +32,7 @@ async function main(): Promise<void> {
   const sellerAddress = process.env.SELLER_ADDRESS;
   if (!sellerAddress) throw new Error('SELLER_ADDRESS missing');
   const appId = BigInt(process.env.APP_ID || '0');
-  if (appId === 0n) throw new Error('APP_ID missing; run deploy-testnet + setup-vault first');
+  if (appId === 0n) throw new Error('APP_ID missing; run pnpm setup first');
   const assetId = BigInt(USDC_TESTNET_ASA_ID);
 
   const vaultLsig = loadVaultLsig();
@@ -43,11 +43,13 @@ async function main(): Promise<void> {
   const port = Number(process.env.TC_PORT || 4032);
 
   const stateBefore = await readAppGlobalState(algod, appId);
-  const spentBefore = stateBefore.spent?.uint ?? 0n;
+  const readSpent = (state: Record<string, { uint?: bigint; bytes?: Uint8Array }>): bigint =>
+    state.spent_today?.uint ?? state.spent?.uint ?? 0n;
+  const spentBefore = readSpent(stateBefore);
   const ownerBefore = await assetBalance(algod, sellerAddress, assetId);
   const vaultBefore = await assetBalance(algod, vaultAddress, assetId);
   if (vaultBefore < 5_000n) {
-    throw new Error(`Vault ${vaultAddress} has only ${vaultBefore} atomic USDC; run setup-vault first`);
+    throw new Error(`Vault ${vaultAddress} has only ${vaultBefore} atomic USDC; run pnpm setup first`);
   }
 
   const app = createApiApp();
@@ -115,7 +117,7 @@ async function main(): Promise<void> {
       throw new Error(`Vault USDC delta mismatch: ${vaultBefore} -> ${vaultAfter}`);
     }
     const stateAfter = await readAppGlobalState(algod, appId);
-    const spentAfter = stateAfter.spent?.uint ?? 0n;
+    const spentAfter = readSpent(stateAfter);
     if (spentAfter - spentBefore !== 5_000n) {
       throw new Error(`PolicyApp spent delta mismatch: ${spentBefore} -> ${spentAfter}`);
     }

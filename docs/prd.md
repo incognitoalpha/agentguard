@@ -187,9 +187,9 @@ This is the biggest technical risk. Keep the code small.
 - [x] **T2.2 Vault LogicSig**
   - [x] Opt-in, payment and USDC/ALGO withdrawal paths
   - [x] Safety field checks (TC-14 to TC-17)
-- [ ] **T2.3 Deployment**
-  - [ ] `scripts/setup`: deploy, fund box balance, compile vault, set vault, opt in, fund, set policy
-  - [ ] `scripts/reset`: fresh deployment with zero spend for demos
+- [x] **T2.3 Deployment**
+  - [x] `scripts/setup`: deploy, fund box balance, compile vault, set vault, opt in, fund, set policy
+  - [x] `scripts/reset`: fresh deployment with zero spend for demos
 
 ## 7. Phase 3: Payments and agent
 
@@ -310,3 +310,5 @@ If the model refuses the injected instruction during the demo, say so and use sc
 | 2026-12-25 | Gate 0 vault audit | Pre-Phase-2 audit of the disposable Gate 0 stub: attacker `authorize()`/`owner_withdraw()` rejected, vault transfer without app call rejected, vault ALGO payment rejected; the stub agent could pay an arbitrary receiver and owner swept the 0.1 USDC (expected for the stub). Old vault's 0.5 ALGO is locked because the stub only accepted asset transfers; fresh Phase 2 deployment will use a new APP_ID/vault. Artifact `artifacts/gate0-vault-audit.json`. |
 | 2026-12-25 | T2.1 (done) | Full `PolicyApp` (caps, UTC-day spend, allow-list BoxMap, expiry, pause, owner USDC/ALGO withdrawals, update/delete/clear rejected). `pnpm contracts:test` on LocalNet: TC-03..TC-12, TC-13, TC-13b pass. Notes: BoxMap writes (`add_recipient`/`remove_recipient`) need the `allow:<addr>` box reference on the app call; TC-08 advances time with `setBlockOffsetTimestamp` and first confirms the new-day block with a zero-amount payment. |
 | 2026-12-25 | T2.2 (done) | Vault LogicSig adds the owner-only ALGO withdrawal path and fixed the `Application(app_id)` check. `pnpm contracts:test` on LocalNet: TC-14..TC-17 pass (no app call, one authorize/two transfers, rekey/asset close/non-zero vault fee, other app ID in group). Guard group builder now includes the `allow:<payTo>` box reference on `authorize()`. All 15 LocalNet tests pass (`pnpm contracts:test`, 133s). |
+| 2026-12-25 | T2.3 setup (done) | `pnpm run setup` (`scripts/setup.ts` + `scripts/lib/deploy.ts`) force-compiles PolicyApp and deploys fresh TestNet `APP_ID=782033583` (create tx `DCHGRFGVOY5CXVCITPF6YKNQLRLKS2N6QQTVYDO4YCT3IZVQSWUA`), funds app account 0.13 ALGO for box MBR, compiles vault `JJU2RRTGF56V5QJIMNZHBX7JYRWPEMUIWCUSMXNULZYIDT4M3L4TOYI3MQ`, funds 0.35 ALGO, fee-pooled opt-in, `set_vault`, funds 0.3 USDC, `add_recipient(SELLER)`, `set_policy(0.02 USDC, 0.05 USDC, +7d → 2027-01-01T13:57:42Z)`; on-chain state/box/balances verified, `spent_today=0`. Old stub-era `deploy-testnet`, `setup-vault` and `localnet-spike` scripts removed. Artifact `artifacts/setup.json`. |
+| 2026-12-25 | T2.3 reset (done) | `pnpm run reset` (`scripts/reset.ts`) reclaimed 0.3 USDC (`LFTKPOHW73U2YPZGZ2OX3IXW7GU5ZMRK4G3VHWWGBI3KDJRCFG4Q`) and 150,000 microALGO (`ICMDK6QSOBDIFRCEKHGWDIADSXFRAG7OLGTSTA2HZI5FDR77GEHA`) from the previous Phase 2 vault via `owner_withdraw()`/`owner_withdraw_algo()` (its 0.2 ALGO min balance stays), then deployed fresh TestNet `APP_ID=782033776` (create tx `VZIMPD7VU3SEMBIYVB5XS3AQUBIWDII3N6JPJEYUABZBJDYITT3A`), vault `7NCPGY5FSYKQAY5B4JMW7S6YU32OLT6NR2WE2UCY3T3GGKTZBSNFQWHFLY`, policy 0.02/0.05/7d (2027-01-01T14:00:22Z), `spent_today=0`, vault 0.35 ALGO + 0.3 USDC, owner 0.189 USDC. Artifact `artifacts/reset.json`. Each fresh deployment permanently locks ~0.78 ALGO (0.4495 creator app min + 0.13 app account + 0.2 old vault min), so OWNER free ALGO is now 0.088; top up OWNER (Lora) before further resets/demos (~0.95 ALGO free per reset). |
