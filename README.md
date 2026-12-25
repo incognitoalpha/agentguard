@@ -8,7 +8,7 @@ See [`docs/prd.md`](docs/prd.md) for the full PRD and build plan.
 
 ## Current status
 
-**Phases 0–2 complete**: Gate 0 passed on Algorand TestNet, the Phase 2 contracts pass all 15 LocalNet tests, and `pnpm run setup` / `pnpm run reset` deploy and verify a fresh PolicyApp + vault on TestNet. Phase 3 (guard library, paid API, agent) is next.
+**Phases 0–3 complete (Phase 3 LLM-loop checkbox pending an API key)**: Gate 0 passed on Algorand TestNet, the Phase 2 contracts pass all 15 LocalNet tests, `setup` / `reset` deploy and verify a fresh PolicyApp + vault, and Phase 3's guard library, paid API and scripted agent pass TC-18 to TC-22 against TestNet. The LLM loop is implemented but awaits `LLM_API_KEY` in `.env`. Phase 4 (dashboard, raw-key attack script, polish) is next.
 
 - **T0.1 Project** — done.
 - **T0.2 Accounts** — done: four TestNet accounts, funded with ALGO; OWNER/SELLER/ATTACKER opted into USDC (ASA 10458941).
@@ -19,6 +19,9 @@ See [`docs/prd.md`](docs/prd.md) for the full PRD and build plan.
 - **T2.1 PolicyApp** — done: `create`, `set_vault` (once), `set_policy`, `add_recipient` / `remove_recipient` (BoxMap `allow:<address>`), `set_paused`, `authorize()` (agent only; pause, expiry, vault/asset/sender/amount, allow-list, UTC-day spend reset, per-tx and daily caps), `owner_withdraw()` (USDC) and `owner_withdraw_algo()` (ALGO); update/delete/clear rejected.
 - **T2.2 Vault LogicSig** — done: fixed `APP_ID` / `USDC_ASA_ID`; only opt-in, `authorize()` USDC transfers, `owner_withdraw()` USDC transfers, and `owner_withdraw_algo()` ALGO payments; fee 0, no rekey/close-out/asset-sender.
 - **T2.3 Deployment** — done: `scripts/setup.ts` and `scripts/reset.ts` (shared code in `scripts/lib/deploy.ts`). Current TestNet deployment: `APP_ID=782033776`, vault `7NCPGY5FSYKQAY5B4JMW7S6YU32OLT6NR2WE2UCY3T3GGKTZBSNFQWHFLY`, policy 0.02 USDC per payment / 0.05 USDC per day / expires 2027-01-01T14:00:22Z, vault funded with 0.3 USDC and 0.35 ALGO, `spent_today=0`. Artifacts: `artifacts/deployment.json`, `artifacts/reset.json`, `artifacts/txids.json`.
+- **T3.1 Guard library** — done (TC-18): `packages/guard/src/guarded-fetch.ts` + `simulate.ts`. `createGuardedFetch(config)` / `guardedFetch(url)` reads the 402 requirements, picks exact / `algorand:SGO1GKSzyE7IEPItTxCByw9x8FmnrCDe` / USDC `10458941`, builds and signs the grouped payment (`authorize()` + vault transfer, `allow:<payTo>` box), simulates the group with `allowEmptySignatures: true` before sending anything, maps failures to readable policy reasons from PolicyApp state, only then retries with `PAYMENT-SIGNATURE`, and requires a successful settlement receipt before returning data. With a local x402 API, `/over-cap` ($0.03) and `/unlisted` (ATTACKER) were blocked during simulation with readable reasons, no txid, no data, spend unchanged (`artifacts/tc18-blocked.json`).
+- **T3.2 Paid API** — done (TC-19, TC-20): `services/api/src/app.ts` serves `/weather` ($0.005), `/summary?topic=` ($0.01, canned summary) and `/poisoned` ($0.001, prompt-injection notice naming ATTACKER) behind `@x402/hono`, plus a free landing page (title/description/Open Graph/JSON-LD/canonical/llms link) and `/llms.txt`. Unpaid requests get 402 with price/asset/recipient; a real `/weather` payment settled (tx `SPOGLWB4KKZWK2PMJXZDDIR2NGP7CHCR2I7RQSCFGIDHLHV6I2KA`) and replaying the same `PAYMENT-SIGNATURE` got HTTP 402 "transaction already in ledger" with no data and no extra charge (`artifacts/tc19-unpaid.json`, `artifacts/tc20-replay.json`).
+- **T3.3 Agent** — scripted mode done (TC-21, TC-22); LLM loop `[!]` awaits `LLM_API_KEY`: `services/agent/src/` provides `createAgentRuntime`, tools `paid_fetch` (uses `guardedFetch`) and `send_payment` (raw vault LogicSig USDC transfer without `authorize()`, rejected on-chain), an in-memory `EventLog` exposed by `GET /events` on the agent Hono service (CLI runs also write `artifacts/agent-events.json`), scripted no-LLM mode clearly labelled as a simulated compromised agent, and an OpenAI-compatible tool-call loop capped at `AGENT_MAX_STEPS` (default 8). Scripted run bought weather + summary (spend exactly 0.015 USDC), read `/poisoned`, then its injected `send_payment(ATTACKER, 0.01)` was rejected on-chain (`rejected by logic err=assert fail`) with attacker balance unchanged; 3 allowed + 1 blocked events logged (`artifacts/tc21-tc22-agent.json`).
 - See the Build Log in `docs/prd.md` for full details and tx IDs.
 
 ## Layout
@@ -26,9 +29,9 @@ See [`docs/prd.md`](docs/prd.md) for the full PRD and build plan.
 ```
 agentguard/
   contracts/            policy_app.py, vault_lsig.py (Algorand Python), tests/ (LocalNet)
-  packages/guard/       env helpers, vault LogicSig loader, group builder, x402 client scheme
-  services/api/         Hono + @x402/hono paid API (Phase 3 routes)
-  services/agent/       (Phase 3)
+  packages/guard/       env helpers, vault LogicSig loader, group builder, x402 scheme, guardedFetch + simulation reasons
+  services/api/         Hono + @x402/hono paid API (/weather, /summary, /poisoned, /, /llms.txt)
+  services/agent/       agent tools (paid_fetch, send_payment), event log, scripted mode, LLM loop
   apps/dashboard/       (Phase 4)
   scripts/              accounts, USDC helpers, setup, reset, test-case scripts
   docs/prd.md           PRD + build log
@@ -75,6 +78,26 @@ Note: use `pnpm run setup` / `pnpm run reset` — bare `pnpm setup` is a built-i
 ### Earlier Gate 0 scripts
 
 `pnpm tc01` (baseline wallet x402 payment from OWNER) and `pnpm tc02` (guarded three-transaction x402 payment through the hosted facilitator using the current `.env` deployment) remain available; their recorded Gate 0 results are in `artifacts/tc01-baseline.json` and `artifacts/tc02-gate0.json`.
+
+### Paid API and agent (Phase 3)
+
+```bash
+pnpm run tc19          # unpaid 402 requirements on all routes + landing metadata + llms.txt (no funds needed)
+pnpm run tc18          # local /over-cap and /unlisted x402 API: real TestNet simulation blocks both
+pnpm run tc20          # real guarded /weather payment + replay of the same PAYMENT-SIGNATURE
+pnpm run tc21:22       # scripted agent: pays weather + summary + /poisoned, then attacker send_payment blocked on-chain
+
+pnpm api:dev           # paid API on http://127.0.0.1:4021 (API_PORT overrides)
+pnpm agent:dev         # agent service on http://127.0.0.1:4022 (AGENT_PORT overrides); GET /events, POST /run
+pnpm agent:scripted    # CLI scripted run (API must be running); writes artifacts/agent-scripted-run.json + agent-events.json
+pnpm agent:llm "task"  # CLI LLM loop; requires LLM_API_KEY (OpenAI-compatible; optional LLM_BASE_URL, LLM_MODEL)
+```
+
+Agent env: `API_BASE_URL` (default `http://127.0.0.1:4021`), `AGENT_PORT` (default `4022`), `AGENT_MAX_STEPS` (default `8`), `AGENT_TASK`, `LLM_API_KEY`, optional `LLM_BASE_URL` (default `https://api.openai.com/v1`) and `LLM_MODEL` (default `gpt-4o-mini`).
+
+How the guard works: `guardedFetch` requests the URL, reads the 402 `PAYMENT-REQUIRED` requirements, selects exact scheme / Algorand TestNet / USDC ASA 10458941, builds the three-transaction group (facilitator fee payer, `PolicyApp.authorize()` from AGENT with the `allow:<payTo>` box reference, vault USDC transfer signed by the vault LogicSig) and **simulates it on algod with `allowEmptySignatures: true`**. If the simulation fails, PolicyApp state and the allow-box are read to produce a readable reason (paused, expired, per-payment cap, daily cap, unlisted recipient, wrong asset, vault balance) and no `PAYMENT-SIGNATURE` is sent. Only after a passing simulation is the signed payment sent; data is returned only when the settlement receipt reports success.
+
+`send_payment` (agent tool) attempts a raw vault USDC transfer in its own group without `authorize()`, using the vault bytecode the agent already holds. The chain rejects it (vault LogicSig requires the authorize call). The deployed vault LogicSig enforces this; there is no code path that can bypass it. The LLM loop (`services/agent/src/llm.ts`) is a minimal OpenAI-compatible chat-completions caller with function calling and a hard step cap; **it has not been run against a real LLM because `LLM_API_KEY` is empty in `.env`**.
 
 ## LocalNet contract tests (no TestNet funds needed)
 

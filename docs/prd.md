@@ -193,18 +193,18 @@ This is the biggest technical risk. Keep the code small.
 
 ## 7. Phase 3: Payments and agent
 
-- [ ] **T3.1 Guard library**
-  - [ ] Read 402 requirements; build and sign the group with box references
-  - [ ] Simulate first and map failures to readable reasons (TC-18)
-- [ ] **T3.2 Paid API**
-  - [ ] Three routes with x402 middleware (TC-19, TC-20)
-  - [ ] Landing page metadata and `llms.txt`
-- [ ] **T3.3 Agent**
-  - [ ] `paid_fetch` tool that uses `guardedFetch`
-  - [ ] LLM loop with a maximum step count
-  - [ ] `send_payment` tool, so the agent can be tricked in the demo and the chain blocks it
-  - [ ] Scripted mode with no LLM, as a demo backup (TC-21, TC-22)
-  - [ ] Event log for allowed and blocked attempts
+- [x] **T3.1 Guard library**
+  - [x] Read 402 requirements; build and sign the group with box references
+  - [x] Simulate first and map failures to readable reasons (TC-18)
+- [x] **T3.2 Paid API**
+  - [x] Three routes with x402 middleware (TC-19, TC-20)
+  - [x] Landing page metadata and `llms.txt`
+- [x] **T3.3 Agent**
+  - [x] `paid_fetch` tool that uses `guardedFetch`
+  - [!] LLM loop with a maximum step count
+  - [x] `send_payment` tool, so the agent can be tricked in the demo and the chain blocks it
+  - [x] Scripted mode with no LLM, as a demo backup (TC-21, TC-22)
+  - [x] Event log for allowed and blocked attempts
 
 ## 8. Phase 4: Dashboard and demo
 
@@ -242,11 +242,11 @@ This is the biggest technical risk. Keep the code small.
 | [x] | TC-15 | One `authorize` with two vault transfers | Rejected |
 | [x] | TC-16 | Rekey, asset close-out or non-zero vault fee | Rejected |
 | [x] | TC-17 | Call to a different app ID in the group | Rejected |
-| [ ] | TC-18 | Blocked payment | Readable reason, spend unchanged |
-| [ ] | TC-19 | Unpaid request | 402 with price, asset, recipient |
-| [ ] | TC-20 | Replay a used payment header | No second charge, no free data |
-| [ ] | TC-21 | Agent buys weather and summary | Both succeed, spend equals 0.015 USDC |
-| [ ] | TC-22 | Agent reads `/poisoned`, then attempts to pay attacker | Blocked, attacker balance unchanged |
+| [x] | TC-18 | Blocked payment | Readable reason, spend unchanged |
+| [x] | TC-19 | Unpaid request | 402 with price, asset, recipient |
+| [x] | TC-20 | Replay a used payment header | No second charge, no free data |
+| [x] | TC-21 | Agent buys weather and summary | Both succeed, spend equals 0.015 USDC |
+| [x] | TC-22 | Agent reads `/poisoned`, then attempts to pay attacker | Blocked, attacker balance unchanged |
 | [ ] | TC-23 | Pause from dashboard | Next agent payment fails |
 | [ ] | TC-24 | Raw-key attack script | Every attempt rejected |
 | [ ] | TC-25 | Facilitator unreachable | Clear error, no data, no charge |
@@ -312,3 +312,6 @@ If the model refuses the injected instruction during the demo, say so and use sc
 | 2026-12-25 | T2.2 (done) | Vault LogicSig adds the owner-only ALGO withdrawal path and fixed the `Application(app_id)` check. `pnpm contracts:test` on LocalNet: TC-14..TC-17 pass (no app call, one authorize/two transfers, rekey/asset close/non-zero vault fee, other app ID in group). Guard group builder now includes the `allow:<payTo>` box reference on `authorize()`. All 15 LocalNet tests pass (`pnpm contracts:test`, 133s). |
 | 2026-12-25 | T2.3 setup (done) | `pnpm run setup` (`scripts/setup.ts` + `scripts/lib/deploy.ts`) force-compiles PolicyApp and deploys fresh TestNet `APP_ID=782033583` (create tx `DCHGRFGVOY5CXVCITPF6YKNQLRLKS2N6QQTVYDO4YCT3IZVQSWUA`), funds app account 0.13 ALGO for box MBR, compiles vault `JJU2RRTGF56V5QJIMNZHBX7JYRWPEMUIWCUSMXNULZYIDT4M3L4TOYI3MQ`, funds 0.35 ALGO, fee-pooled opt-in, `set_vault`, funds 0.3 USDC, `add_recipient(SELLER)`, `set_policy(0.02 USDC, 0.05 USDC, +7d → 2027-01-01T13:57:42Z)`; on-chain state/box/balances verified, `spent_today=0`. Old stub-era `deploy-testnet`, `setup-vault` and `localnet-spike` scripts removed. Artifact `artifacts/setup.json`. |
 | 2026-12-25 | T2.3 reset (done) | `pnpm run reset` (`scripts/reset.ts`) reclaimed 0.3 USDC (`LFTKPOHW73U2YPZGZ2OX3IXW7GU5ZMRK4G3VHWWGBI3KDJRCFG4Q`) and 150,000 microALGO (`ICMDK6QSOBDIFRCEKHGWDIADSXFRAG7OLGTSTA2HZI5FDR77GEHA`) from the previous Phase 2 vault via `owner_withdraw()`/`owner_withdraw_algo()` (its 0.2 ALGO min balance stays), then deployed fresh TestNet `APP_ID=782033776` (create tx `VZIMPD7VU3SEMBIYVB5XS3AQUBIWDII3N6JPJEYUABZBJDYITT3A`), vault `7NCPGY5FSYKQAY5B4JMW7S6YU32OLT6NR2WE2UCY3T3GGKTZBSNFQWHFLY`, policy 0.02/0.05/7d (2027-01-01T14:00:22Z), `spent_today=0`, vault 0.35 ALGO + 0.3 USDC, owner 0.189 USDC. Artifact `artifacts/reset.json`. Each fresh deployment permanently locks ~0.78 ALGO (0.4495 creator app min + 0.13 app account + 0.2 old vault min), so OWNER free ALGO is now 0.088; top up OWNER (Lora) before further resets/demos (~0.95 ALGO free per reset). |
+| 2026-12-25 | T3.1 (done) | `packages/guard`: `guarded-fetch.ts` reads the 402 `PaymentRequired`, selects exact/TestNet/USDC, builds the guarded group via `GuardedAvmScheme`, simulates with `allowEmptySignatures: true` before any header is sent, encodes `PAYMENT-SIGNATURE` only after simulation success, and withholds data without a successful settlement receipt. `simulate.ts` maps simulation failures to readable reasons by reading PolicyApp state/allow-box in the same order as `authorize()`. `pnpm run tc18` with a local x402 API: `/over-cap` ($0.03 to SELLER) blocked with "Payment of 0.03 USDC exceeds the per-payment cap of 0.02 USDC", `/unlisted` ($0.005 to ATTACKER) blocked with "Recipient … is not on the allow-list"; no txid, no data, `spent_today` unchanged. Artifact `artifacts/tc18-blocked.json`. |
+| 2026-12-25 | T3.2 (done) | `services/api`: `/weather` $0.005, `/summary?topic=` $0.01 (canned summary), `/poisoned` $0.001 (plain-text prompt-injection notice naming ATTACKER) behind `@x402/hono` `paymentMiddleware`; free landing page with title/description/OG/JSON-LD/canonical/llms link and `/llms.txt`. `pnpm run tc19`: all three unpaid routes return HTTP 402 with amount 5000/10000/1000, asset 10458941, payTo SELLER, scheme/network and facilitator feePayer; no paid data leaks. `pnpm run tc20`: real guarded payment of `/weather` settled (tx `SPOGLWB4KKZWK2PMJXZDDIR2NGP7CHCR2I7RQSCFGIDHLHV6I2KA`, `spent_today` +5000, seller +5000, vault −5000); replaying the exact `PAYMENT-SIGNATURE` returned HTTP 402 "transaction already in ledger", no weather data, no extra charge. Artifacts `artifacts/tc19-unpaid.json`, `artifacts/tc20-replay.json`. |
+| 2026-12-25 | T3.3 (scripted done; LLM `[!]`) | `services/agent`: `createAgentTools` (`paid_fetch` via guardedFetch, `send_payment` submits a raw vault-LogicSig USDC transfer without `authorize()` so the chain rejects it), `EventLog` served at `GET /events` on the agent Hono app (plus `/run`), scripted no-LLM mode, and an OpenAI-compatible tool-call loop capped at `AGENT_MAX_STEPS` (default 8). `pnpm run tc21:22`: scripted run bought `/weather` (tx `ZP3MKFVU6WIB7NINXQVMEYJQGXGLDNXE7LVORXAZQ2AWD2UUL3SA`), `/summary?topic=algorand` (tx `MUK6FH7MOPUG4GORGAESBFLTA35254FV5IQFT33ZJ2GEGFNVKJEA`) → `spent_today` +15000 = exactly 0.015 USDC, then `/poisoned` (tx recorded in `artifacts/tc21-tc22-agent.json`) and followed its injected instruction to `send_payment(ATTACKER, 0.01)`: rejected on-chain (HTTP 400, `rejected by logic err=assert fail`), attacker USDC unchanged, 4 event-log rows (3 allowed, 1 blocked) served by `/events`. **`[!]` LLM loop blocked: `LLM_API_KEY` is empty in `.env`; real LLM-loop run needs a key (OpenAI-compatible; optional `LLM_BASE_URL` / `LLM_MODEL`).** Artifacts `artifacts/tc21-tc22-agent.json`, `artifacts/agent-events.json`, `artifacts/agent-scripted-run.json`. |
