@@ -14,6 +14,13 @@
     "reset": "tsx scripts/reset.ts",
     "tc01": "tsx scripts/tc01-baseline.ts",
     "tc02": "tsx scripts/tc02-gate0.ts",
+    "tc18": "tsx scripts/tc18-blocked.ts",
+    "tc19": "tsx scripts/tc19-unpaid.ts",
+    "tc20": "tsx scripts/tc20-replay.ts",
+    "tc21:22": "tsx scripts/tc21-tc22-agent.ts",
+    "agent:dev": "pnpm --filter @agentguard/agent dev",
+    "agent:scripted": "tsx scripts/agent-run.ts",
+    "agent:llm": "tsx scripts/agent-run.ts --llm",
     "contracts:test": "tsx --test --test-concurrency=1 contracts/tests/policy.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
