@@ -169,6 +169,28 @@ export function createApiApp(options?: ApiAppOptions): Hono {
 
   app.get('/health', (c) => c.json({ ok: true, service: 'agentguard-api' }));
 
+  // x402's middleware turns a facilitator initialization/processing failure into an
+  // opaque 500 {"error":"Internal Server Error"} while logging the stack. Translate that
+  // exact generic failure into a clearer 503 so agents can tell why no paid data arrived.
+  app.use(async (c, next) => {
+    await next();
+    if (
+      c.res.status === 500 &&
+      (c.res.headers.get('content-type') ?? '').includes('application/json')
+    ) {
+      const body = await c.res.clone().text();
+      if (body.trim() === '{"error":"Internal Server Error"}') {
+        c.res = c.json(
+          {
+            error:
+              'Payment facilitator unavailable; paid data was not served and no payment was completed.',
+          },
+          503,
+        );
+      }
+    }
+  });
+
   app.use(
     paymentMiddleware(
       {

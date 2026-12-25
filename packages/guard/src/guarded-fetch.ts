@@ -290,6 +290,16 @@ export function createGuardedFetch(
         const detail = detailFromData(paidData);
         if (detail) reason = `Paid request was rejected with HTTP ${paid.status}: ${detail}`;
       }
+      // A settle-stage facilitator outage surfaces as a failed settlement receipt; make
+      // the reason explicit instead of a generic rejected response.
+      const settleError =
+        settle && !settle.success ? settle.errorMessage ?? settle.errorReason : undefined;
+      if (settleError) {
+        reason =
+          reason === `Paid request was rejected with HTTP ${paid.status}`
+            ? `Payment settlement failed: ${settleError}`
+            : `${reason} (settlement failed: ${settleError})`;
+      }
       return {
         status: paid.status,
         data: null,
