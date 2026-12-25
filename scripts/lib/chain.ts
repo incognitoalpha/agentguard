@@ -139,17 +139,33 @@ export function compileVaultLsig(appId: bigint, usdcAsaId: bigint): algosdk.Logi
 
 export type GlobalStateEntry = { uint?: bigint; bytes?: Uint8Array };
 
+type GlobalStateRawEntry = {
+  key: string | Uint8Array;
+  value: { type?: number; uint?: bigint | number; bytes?: string | Uint8Array };
+};
+
+function rawBytes(value: string | Uint8Array): Uint8Array {
+  return typeof value === 'string' ? new Uint8Array(Buffer.from(value, 'base64')) : new Uint8Array(value);
+}
+
 export async function readAppGlobalState(
   algod: algosdk.Algodv2,
   appId: bigint,
 ): Promise<Record<string, GlobalStateEntry>> {
   const app = await algod.getApplicationByID(appId).do();
-  const params = (app as unknown as { params?: { globalState?: Array<{ key: string; value: { uint?: bigint | number; bytes?: string } }> } }).params;
+  const params = (app as unknown as { params?: { globalState?: GlobalStateRawEntry[] } }).params;
   const out: Record<string, GlobalStateEntry> = {};
   for (const entry of params?.globalState ?? []) {
-    const key = Buffer.from(entry.key, 'base64').toString('utf8');
-    if (entry.value.uint !== undefined) out[key] = { uint: BigInt(entry.value.uint) };
-    else if (entry.value.bytes !== undefined) out[key] = { bytes: new Uint8Array(Buffer.from(entry.value.bytes, 'base64')) };
+    const key = Buffer.from(rawBytes(entry.key)).toString('utf8');
+    // algosdk v3 decodes both fields as present; `type` selects the entry kind
+    // (1 = bytes, 2 = uint).
+    if (entry.value.type === 1 || (entry.value.type === undefined && entry.value.bytes !== undefined && entry.value.uint === undefined)) {
+      if (entry.value.bytes !== undefined) out[key] = { bytes: rawBytes(entry.value.bytes) };
+    } else if (entry.value.uint !== undefined) {
+      out[key] = { uint: BigInt(entry.value.uint) };
+    } else if (entry.value.bytes !== undefined) {
+      out[key] = { bytes: rawBytes(entry.value.bytes) };
+    }
   }
   return out;
 }

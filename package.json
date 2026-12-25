@@ -9,6 +9,7 @@
     "api:dev": "pnpm --filter @agentguard/api dev",
     "guard:build": "pnpm --filter @agentguard/guard build",
     "usdc:opt-in": "tsx scripts/opt-in-usdc.ts",
+    "usdc:seed-owner": "tsx scripts/seed-owner-usdc.ts",
     "deploy:testnet": "tsx scripts/deploy-testnet.ts",
     "vault:setup": "tsx scripts/setup-vault.ts",
     "tc01": "tsx scripts/tc01-baseline.ts",
