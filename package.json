@@ -1,0 +1,38 @@
+{
+  "name": "agentguard",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.33.0",
+  "scripts": {
+    "accounts:create": "tsx scripts/create-accounts.ts",
+    "accounts:show": "tsx scripts/show-accounts.ts",
+    "api:dev": "pnpm --filter @agentguard/api dev",
+    "guard:build": "pnpm --filter @agentguard/guard build",
+    "usdc:opt-in": "tsx scripts/opt-in-usdc.ts",
+    "deploy:testnet": "tsx scripts/deploy-testnet.ts",
+    "vault:setup": "tsx scripts/setup-vault.ts",
+    "tc01": "tsx scripts/tc01-baseline.ts",
+    "tc02": "tsx scripts/tc02-gate0.ts",
+    "localnet:spike": "tsx scripts/localnet-spike.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  },
+  "devDependencies": {
+    "@algorandfoundation/algokit-utils": "10.0.0-alpha.46",
+    "@hono/node-server": "2.2.0",
+    "@types/node": "22.19.1",
+    "@x402/avm": "2.35.0",
+    "@x402/core": "2.35.0",
+    "@x402/fetch": "2.35.0",
+    "@x402/hono": "2.35.0",
+    "algosdk": "3.9.0",
+    "dotenv": "16.6.1",
+    "hono": "4.13.28",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3"
+  }
+}

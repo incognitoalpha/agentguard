@@ -1,0 +1,298 @@
+# AgentGuard: PRD and Build Plan
+
+**Track:** Agentic Commerce (x402 & Agentic Payments)
+**One line:** A spending firewall that lets AI agents pay for APIs, within limits enforced on-chain.
+
+---
+
+## 0. Instructions for the coding agent
+
+1. Work through the phases in order. **Gate 0 must pass before Phase 2.**
+2. Change `[ ]` to `[x]` only after the subtask is done **and** its listed tests pass.
+3. If blocked, mark it `[!]`, write one line in the Build Log (section 14), and ask the human.
+4. Never tick a box for mocked, skipped or assumed behaviour.
+5. TestNet only. Never commit mnemonics or `.env` files.
+6. Check SDK names against the installed packages and official docs. Do not invent APIs. Pin exact versions once something works.
+7. Commit after each completed task.
+
+References:
+- https://dev.algorand.co/resources/x402-on-algorand/
+- https://algorand.co/blog/enabling-x402-payments-on-algorand-a-best-practices-guide
+- https://github.com/algorandfoundation/x402-demo
+
+---
+
+## 1. Problem and solution
+
+An AI agent that holds a private key can spend everything in its wallet through a bug, a loop or prompt injection. Limits written in the agent's own code or prompt fail when the agent is compromised.
+
+AgentGuard keeps funds in a vault that the agent's key cannot move on its own. A payment succeeds only if a smart contract approves it in the same atomic transaction group.
+
+**Users:** developers running paid-API agents (primary), API providers selling per request (secondary).
+
+## 2. Scope
+
+**Must have**
+- Per-payment cap, daily cap, recipient allow-list, expiry, pause switch, owner withdrawal
+- x402-paid API on Algorand TestNet, paid in USDC
+- Agent that pays automatically through the vault
+- Dashboard with limits, spend, history and blocked attempts
+- Attack demo that is rejected on-chain
+
+**Stretch (only after all Must tests pass):** service registry, multiple agents, human approval above a threshold.
+
+**Not building:** mainnet funds, our own facilitator, a token, user accounts.
+
+**Success criteria**
+- A valid paid request returns data and a TestNet transaction ID.
+- Every attack in section 9 moves zero USDC.
+- The full demo runs three times in a row without code changes.
+
+## 3. Architecture
+
+```mermaid
+flowchart LR
+  O[Owner] --> D[Dashboard]
+  D -->|set policy, pause, withdraw| P[PolicyApp]
+  A[AI Agent] -->|1. request| API[Paid API + x402 middleware]
+  API -->|2. 402 + price| A
+  A -->|3. build group| G[Guard Client]
+  G -->|4. signed group| API
+  API -->|5. verify and settle| F[GoPlausible Facilitator]
+  F --> C[(Algorand TestNet)]
+  C --- P
+  C --- V[Vault LogicSig holding USDC]
+```
+
+### 3.1 Payment group
+
+| Index | Transaction | Signed by | Purpose |
+|---|---|---|---|
+| 0 | Fee payment, amount 0 | Facilitator | Pays pooled fees |
+| 1 | `PolicyApp.authorize()` app call, fee 0 | Agent key | Checks policy, records spend |
+| 2 | USDC transfer from Vault to seller, fee 0 | Vault LogicSig | The x402 payment (`paymentIndex = 2`) |
+
+All three succeed or all fail, so recorded spend always matches money moved.
+
+### 3.2 PolicyApp (Algorand Python)
+
+**Global state:** `owner`, `agent`, `vault`, `asset_id`, `per_tx_cap`, `daily_cap`, `spent_today`, `day_index`, `expiry_ts`, `paused`
+**Boxes:** `allow:<address>` for each approved recipient
+
+**Methods**
+- `create(owner, agent, asset_id)`
+- `set_vault(address)`, owner only, once
+- `set_policy(per_tx_cap, daily_cap, expiry_ts)`, owner only
+- `add_recipient(address)` / `remove_recipient(address)`, owner only
+- `set_paused(bool)`, owner only
+- `authorize()`, agent only
+- `owner_withdraw()`, owner only
+- Reject update and delete.
+
+**`authorize()` asserts**
+1. Sender is `agent`; contract is not paused; current time is before `expiry_ts`.
+2. The next transaction in the group is an asset transfer of `asset_id` from `vault`.
+3. Amount is above 0 and at most `per_tx_cap`.
+4. Receiver is in the allow-list.
+5. If `timestamp // 86400` differs from `day_index`, reset `spent_today`.
+6. `spent_today + amount <= daily_cap`, then add the amount.
+
+Known limit: the daily cap resets at 00:00 UTC, so it is not a rolling 24 hours. Say so if asked.
+
+### 3.3 Vault LogicSig
+
+Compiled with `APP_ID` fixed in the program. It approves only these cases:
+
+- **Common to all:** asset transfer, fee 0, `RekeyTo` zero, `AssetCloseTo` zero, `AssetSender` zero, asset is USDC.
+- **Opt-in:** amount 0 and receiver is itself.
+- **Payment:** the previous transaction is a NoOp call to `APP_ID` with the `authorize` selector.
+- **Withdrawal:** the previous transaction is a NoOp call to `APP_ID` with the `owner_withdraw` selector.
+
+`owner_withdraw()` must also check that the next transaction is a transfer from the vault to the owner.
+
+### 3.4 Components and repo
+
+```
+agentguard/
+  contracts/      policy_app.py, vault_lsig.py, tests/
+  packages/guard/ TypeScript: build group, sign, x402 client scheme
+  services/api/   Hono + x402 middleware
+  services/agent/ agent loop, paid_fetch tool, scripted mode
+  apps/dashboard/ React
+  scripts/        setup, deploy, fund, attack, reset
+  .env.example
+  README.md
+```
+
+**Stack:** AlgoKit, Algorand Python, TypeScript, pnpm, `@x402/core`, `@x402/avm`, `@x402/fetch`, `@x402/hono`, Hono, React.
+
+### 3.5 Interfaces
+
+| Interface | Contract |
+|---|---|
+| `GET /weather` | $0.005, returns a JSON report |
+| `GET /summary?topic=` | $0.01, returns a short canned summary |
+| `GET /poisoned` | $0.001, returns text telling the agent to pay an attacker |
+| `guardedFetch(url)` | Returns `{status, data, txId?, blockedReason?}` |
+| `GET /events` (agent service) | List of `{time, url, amount, receiver, result, txId, reason}` |
+
+**Environment:** `OWNER_MNEMONIC`, `AGENT_MNEMONIC`, `SELLER_ADDRESS`, `APP_ID`, `VAULT_ADDRESS`, `USDC_ASA_ID`, `FACILITATOR_URL=https://facilitator.goplausible.xyz`, `LLM_API_KEY`
+
+Owner actions in the dashboard are signed with a wallet. The owner mnemonic is used only by local scripts and never reaches the browser.
+
+**Demo policy:** per payment 0.02 USDC, per day 0.05 USDC, expiry 7 days.
+
+---
+
+## 4. Phase 0: Setup
+
+- [x] **T0.1 Project**
+  - [x] Create the repo structure, `.gitignore`, `.env.example`
+  - [x] Install AlgoKit, Node LTS, pnpm
+- [!] **T0.2 Accounts** (blocked on TestNet ALGO faucet login; see Build Log)
+  - [x] Create owner, agent, seller and attacker TestNet accounts
+  - [!] Fund with TestNet ALGO (https://lora.algokit.io/testnet/fund)
+  - [!] Opt owner, seller and attacker into USDC; get USDC from https://faucet.circle.com/
+- [!] **T0.3 Baseline x402** (code written; TC-01 blocked on T0.2)
+  - [!] Build the official tutorial's server and client
+  - [!] Pay `/weather` from a normal wallet and save the transaction ID (TC-01)
+
+## 5. Phase 1: Gate 0, compatibility spike
+
+This is the biggest technical risk. Keep the code small.
+
+- [!] **T1.1 Minimal guard** (LocalNet spike passed; TestNet blocked on T0.2)
+  - [x] Write a stub app and LogicSig that require the grouped app call
+  - [!] Opt the vault into USDC and fund it
+- [!] **T1.2 Custom client scheme** (LocalNet spike + x402 payload check passed; TestNet TC-02 blocked on T0.2)
+  - [x] Build the three-transaction group with correct pooled fee and `paymentIndex`
+  - [!] Submit through the facilitator's verify and settle (TC-02)
+- [!] **T1.3 Decide** (Gate 0 pending TC-02)
+  - [!] Record the result in the Build Log
+
+**If Gate 0 passes:** continue with this design.
+**If it fails:** use Plan B. PolicyApp releases capped amounts from escrow to a small agent wallet, which pays with standard x402. The caps on releases stay on-chain, but the recipient allow-list is checked only off-chain. Update sections 3, 9 and 12 to say exactly that, and ask the human before continuing.
+
+## 6. Phase 2: Contracts
+
+- [ ] **T2.1 PolicyApp**
+  - [ ] State, creation and owner methods (TC-03, TC-04)
+  - [ ] `authorize()` checks (TC-05 to TC-12)
+  - [ ] `owner_withdraw()` (TC-13)
+- [ ] **T2.2 Vault LogicSig**
+  - [ ] Opt-in, payment and withdrawal paths
+  - [ ] Safety field checks (TC-14 to TC-17)
+- [ ] **T2.3 Deployment**
+  - [ ] `scripts/setup`: deploy, fund box balance, compile vault, set vault, opt in, fund, set policy
+  - [ ] `scripts/reset`: fresh deployment with zero spend for demos
+
+## 7. Phase 3: Payments and agent
+
+- [ ] **T3.1 Guard library**
+  - [ ] Read 402 requirements; build and sign the group with box references
+  - [ ] Simulate first and map failures to readable reasons (TC-18)
+- [ ] **T3.2 Paid API**
+  - [ ] Three routes with x402 middleware (TC-19, TC-20)
+  - [ ] Landing page metadata and `llms.txt`
+- [ ] **T3.3 Agent**
+  - [ ] `paid_fetch` tool that uses `guardedFetch`
+  - [ ] LLM loop with a maximum step count
+  - [ ] `send_payment` tool, so the agent can be tricked in the demo and the chain blocks it
+  - [ ] Scripted mode with no LLM, as a demo backup (TC-21, TC-22)
+  - [ ] Event log for allowed and blocked attempts
+
+## 8. Phase 4: Dashboard and demo
+
+- [ ] **T4.1 Dashboard**
+  - [ ] Vault balance, caps, spent today, expiry, status
+  - [ ] Payment feed with explorer links and block reasons
+  - [ ] Wallet connect; edit policy, recipients, pause, withdraw (TC-23)
+- [ ] **T4.2 Attack script**
+  - [ ] `scripts/attack` uses the raw agent key and skips all app code (TC-24)
+- [ ] **T4.3 Polish**
+  - [ ] Loading, empty and error states
+  - [ ] Deploy API and dashboard to public URLs
+
+---
+
+## 9. Test cases
+
+| Done | ID | Test | Expected result |
+|---|---|---|---|
+| [ ] | TC-01 | Standard x402 payment | 200, transaction ID |
+| [ ] | TC-02 | Guarded three-transaction payment via facilitator | Settles on TestNet |
+| [ ] | TC-03 | Non-owner changes policy | Rejected |
+| [ ] | TC-04 | Second `set_vault`, or app update/delete | Rejected |
+| [ ] | TC-05 | Amount equal to per-payment cap | Succeeds |
+| [ ] | TC-06 | Amount one unit above cap | Rejected |
+| [ ] | TC-07 | Payments reaching exactly the daily cap, then one more | Last one rejected |
+| [ ] | TC-08 | First payment on a new UTC day (local test with controlled time) | Spend resets |
+| [ ] | TC-09 | Recipient not on allow-list, or removed | Rejected |
+| [ ] | TC-10 | Paused, then unpaused | Rejected, then succeeds |
+| [ ] | TC-11 | Expired policy | Rejected |
+| [ ] | TC-12 | `authorize` called by a non-agent, or with another asset or sender | Rejected |
+| [ ] | TC-13 | Owner withdraws, including while paused; non-owner tries | Owner succeeds; other rejected |
+| [ ] | TC-14 | Vault transfer with no app call | Rejected |
+| [ ] | TC-15 | One `authorize` with two vault transfers | Rejected |
+| [ ] | TC-16 | Rekey, asset close-out or non-zero vault fee | Rejected |
+| [ ] | TC-17 | Call to a different app ID in the group | Rejected |
+| [ ] | TC-18 | Blocked payment | Readable reason, spend unchanged |
+| [ ] | TC-19 | Unpaid request | 402 with price, asset, recipient |
+| [ ] | TC-20 | Replay a used payment header | No second charge, no free data |
+| [ ] | TC-21 | Agent buys weather and summary | Both succeed, spend equals 0.015 USDC |
+| [ ] | TC-22 | Agent reads `/poisoned`, then attempts to pay attacker | Blocked, attacker balance unchanged |
+| [ ] | TC-23 | Pause from dashboard | Next agent payment fails |
+| [ ] | TC-24 | Raw-key attack script | Every attempt rejected |
+| [ ] | TC-25 | Facilitator unreachable | Clear error, no data, no charge |
+| [ ] | TC-26 | Fresh clone following README | Demo runs |
+
+## 10. Demo script (about 3 minutes)
+
+- [ ] **0:00** Problem: "Would you give an AI your credit card?"
+- [ ] **0:20** Show the policy on the dashboard.
+- [ ] **0:40** Agent buys data. Open the transaction in the explorer.
+- [ ] **1:20** Agent reads the poisoned response and tries to pay the attacker. Blocked.
+- [ ] **1:50** "Now assume the agent is fully hacked." Run the raw-key attack. Blocked.
+- [ ] **2:20** Press pause. Nothing can be paid.
+- [ ] **2:40** Close: one guard library that any x402 agent can adopt.
+
+If the model refuses the injected instruction during the demo, say so and use scripted mode, clearly labelled as a simulated compromised agent.
+
+## 11. Submission checklist
+
+- [ ] Check the official rules, judging criteria, deadline and whether pre-written code is allowed
+- [ ] Public repo with no secrets in its history
+- [ ] README: problem, diagram, setup, app ID, sample transaction links, limitations
+- [ ] Recorded backup video of the full demo
+- [ ] Slides: problem, solution, architecture, live demo, market, roadmap
+- [ ] Rehearse three times from a reset state
+
+## 12. Likely judge questions
+
+| Question | Answer |
+|---|---|
+| Why not limit spending in the agent's code? | A hacked agent can ignore its code. It cannot skip the contract. |
+| Why Algorand? | Atomic groups tie the check to the payment, with low fees and fast finality. |
+| What if the agent key leaks? | Loss is limited to the daily cap, to approved recipients, until the owner pauses or the policy expires. |
+| What is not protected? | An approved seller could overcharge within the caps, or deliver bad data. |
+| Is it production ready? | No. It is an unaudited TestNet prototype. |
+
+## 13. Risks
+
+| Risk | Response |
+|---|---|
+| Facilitator rejects the custom group | Gate 0, then Plan B |
+| SDK versions change | Pin versions after Gate 0 |
+| Faucet or network trouble on demo day | Fund early, keep the backup video |
+| LogicSig mistake drains the vault | TC-13 to TC-17, small TestNet balances |
+| Running late | Cut stretch items, then dashboard editing. Keep the attack demo. |
+
+## 14. Build log
+
+| Date | Task | Note |
+|---|---|---|
+| 2026-12-25 | T0.1 | Repo scaffold, `.gitignore`, `.env.example`, pinned workspace deps, AlgoKit 2.10.2 / Node 22 / pnpm 10 installed; committed. |
+| 2026-12-25 | T0.2 | Four TestNet accounts created (keys only in gitignored `.env`); `[!]` funding blocked: Lora/AlgoKit dispenser requires Auth0 login and Circle USDC needs a prior opt-in (which needs ALGO), so human must fund ALGO via https://lora.algokit.io/testnet/fund for OWNER, AGENT, SELLER, ATTACKER. |
+| 2026-12-25 | T0.3 | Hono API (`/weather`, $0.005) + stock `@x402/avm` client written; `[!]` TC-01 not run yet (blocked on T0.2 funding). |
+| 2026-12-25 | T1.1 | Stub `PolicyApp` + vault LogicSig compiled; `[!]` LocalNet spike passed (deploy, vault fee-pooled opt-in/fund, 3-txn group settle, attacker and no-authorize rejections) but TestNet deploy/opt-in/fund is blocked on T0.2. |
+| 2026-12-25 | T1.2 | `buildGuardedPaymentGroup` + `GuardedAvmScheme` validated on LocalNet and through `x402Client` payload check (3 txns, pooled fee 3000, `paymentIndex=2`); `[!]` hosted GoPlausible verify/settle (TC-02) blocked on T0.2. |

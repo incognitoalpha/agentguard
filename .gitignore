@@ -1,0 +1,14 @@
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+build/
+.algokit/
+*.log
+__pycache__/
+.venv/
+.pytest_cache/
+artifacts/
+contracts/artifacts/
+coverage/
