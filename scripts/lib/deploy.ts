@@ -34,7 +34,7 @@ import { updateEnvFile, updateTxIds } from './io.js';
 export const DEFAULT_PER_TX_CAP = 20_000n; // 0.02 USDC
 export const DEFAULT_DAILY_CAP = 50_000n; // 0.05 USDC
 export const DEFAULT_EXPIRY_DAYS = 7n;
-export const DEFAULT_APP_FUNDING = 130_000n; // 0.1 ALGO app base + ~0.018 ALGO box MBR + buffer
+export const DEFAULT_APP_FUNDING = 250_000n; // 0.1 ALGO app base + box MBR for up to 8 allow-list entries (~0.0181 ALGO each) + buffer
 export const DEFAULT_VAULT_ALGO = 350_000n; // 0.2 ALGO vault min balance + 0.15 ALGO withdrawable
 export const DEFAULT_VAULT_USDC = 300_000n; // 0.3 USDC
 

@@ -311,3 +311,12 @@ async function assetBalanceFor(algod: algosdk.Algodv2, address: string, assetId:
     return 0n;
   }
 }
+
+/** Atomic USDC (or any 6-decimal ASA) balance of an address; 0 if not opted in. */
+export async function accountAssetBalance(
+  algod: algosdk.Algodv2,
+  address: string,
+  assetId: bigint,
+): Promise<bigint> {
+  return assetBalanceFor(algod, address, assetId);
+}
