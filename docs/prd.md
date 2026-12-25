@@ -86,8 +86,11 @@ All three succeed or all fail, so recorded spend always matches money moved.
 - `add_recipient(address)` / `remove_recipient(address)`, owner only
 - `set_paused(bool)`, owner only
 - `authorize()`, agent only
-- `owner_withdraw()`, owner only
+- `owner_withdraw()`, owner only: USDC from the vault to the owner
+- `owner_withdraw_algo()`, owner only: ALGO from the vault to the owner
 - Reject update and delete.
+
+Both owner withdrawal methods ignore pause, expiry, caps and the allow-list. `owner_withdraw()` checks the next transaction is a transfer of `asset_id` from the vault to the owner. `owner_withdraw_algo()` checks the next transaction is a payment from the vault to the owner (fee 0, `RekeyTo` and `CloseRemainderTo` zero, amount above 0).
 
 **`authorize()` asserts**
 1. Sender is `agent`; contract is not paused; current time is before `expiry_ts`.
@@ -103,12 +106,14 @@ Known limit: the daily cap resets at 00:00 UTC, so it is not a rolling 24 hours.
 
 Compiled with `APP_ID` fixed in the program. It approves only these cases:
 
-- **Common to all:** asset transfer, fee 0, `RekeyTo` zero, `AssetCloseTo` zero, `AssetSender` zero, asset is USDC.
-- **Opt-in:** amount 0 and receiver is itself.
-- **Payment:** the previous transaction is a NoOp call to `APP_ID` with the `authorize` selector.
-- **Withdrawal:** the previous transaction is a NoOp call to `APP_ID` with the `owner_withdraw` selector.
+- **Common to all USDC asset transfers:** asset transfer, fee 0, `RekeyTo` zero, `AssetCloseTo` zero, `AssetSender` zero, asset is USDC.
+- **Common to all ALGO payments:** payment, fee 0, `RekeyTo` zero, `CloseRemainderTo` zero, amount above 0.
+- **Opt-in (USDC):** amount 0 and receiver is itself.
+- **Payment (USDC):** the previous transaction is a NoOp call to `APP_ID` with the `authorize` selector.
+- **USDC withdrawal:** the previous transaction is a NoOp call to `APP_ID` with the `owner_withdraw` selector.
+- **ALGO withdrawal:** the previous transaction is a NoOp call to `APP_ID` with the `owner_withdraw_algo` selector.
 
-`owner_withdraw()` must also check that the next transaction is a transfer from the vault to the owner.
+`owner_withdraw()` must also check that the next transaction is a USDC transfer from the vault to the owner. `owner_withdraw_algo()` must also check that the next transaction is an ALGO payment from the vault to the owner with fee 0, `RekeyTo` and `CloseRemainderTo` zero, and amount above 0.
 
 ### 3.4 Components and repo
 
@@ -178,9 +183,9 @@ This is the biggest technical risk. Keep the code small.
 - [ ] **T2.1 PolicyApp**
   - [ ] State, creation and owner methods (TC-03, TC-04)
   - [ ] `authorize()` checks (TC-05 to TC-12)
-  - [ ] `owner_withdraw()` (TC-13)
+  - [ ] `owner_withdraw()` USDC and `owner_withdraw_algo()` ALGO withdrawals (TC-13, TC-13b)
 - [ ] **T2.2 Vault LogicSig**
-  - [ ] Opt-in, payment and withdrawal paths
+  - [ ] Opt-in, payment and USDC/ALGO withdrawal paths
   - [ ] Safety field checks (TC-14 to TC-17)
 - [ ] **T2.3 Deployment**
   - [ ] `scripts/setup`: deploy, fund box balance, compile vault, set vault, opt in, fund, set policy
@@ -231,7 +236,8 @@ This is the biggest technical risk. Keep the code small.
 | [ ] | TC-10 | Paused, then unpaused | Rejected, then succeeds |
 | [ ] | TC-11 | Expired policy | Rejected |
 | [ ] | TC-12 | `authorize` called by a non-agent, or with another asset or sender | Rejected |
-| [ ] | TC-13 | Owner withdraws, including while paused; non-owner tries | Owner succeeds; other rejected |
+| [ ] | TC-13 | Owner withdraws USDC, including while paused; non-owner tries | Owner succeeds; other rejected |
+| [ ] | TC-13b | Owner withdraws ALGO, including while paused; non-owner tries | Owner succeeds; other rejected |
 | [ ] | TC-14 | Vault transfer with no app call | Rejected |
 | [ ] | TC-15 | One `authorize` with two vault transfers | Rejected |
 | [ ] | TC-16 | Rekey, asset close-out or non-zero vault fee | Rejected |
