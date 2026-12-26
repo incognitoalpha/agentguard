@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { paymentMiddleware } from '@x402/hono';
 import { HTTPFacilitatorClient, x402ResourceServer } from '@x402/core/server';
 import { ExactAvmScheme } from '@x402/avm/exact/server';
@@ -20,6 +20,30 @@ function htmlEscape(value: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+/**
+ * Public origin for canonical / llms.txt / OpenGraph links. Behind a TLS
+ * reverse proxy or tunnel (e.g. Cloudflare) the request reaches Hono as plain
+ * HTTP, so honour the proxy's forwarded proto/host when they look sane.
+ */
+function requestBaseUrl(c: Context): string {
+  const url = new URL(c.req.url);
+  const firstHeader = (name: string): string | undefined =>
+    c.req
+      .header(name)
+      ?.split(',')[0]
+      ?.trim()
+      .toLowerCase();
+  const forwardedProto = firstHeader('x-forwarded-proto');
+  const proto =
+    forwardedProto === 'https' || forwardedProto === 'http'
+      ? forwardedProto
+      : url.protocol.replace(/:$/, '');
+  const forwardedHost = firstHeader('x-forwarded-host') ?? c.req.header('host')?.trim().toLowerCase();
+  const host =
+    forwardedHost && /^[a-z0-9.-]+(:\d+)?$/.test(forwardedHost) ? forwardedHost : url.host;
+  return `${proto}://${host}`;
 }
 
 function landingHtml(baseUrl: string, sellerAddress: string): string {
@@ -156,13 +180,11 @@ export function createApiApp(options?: ApiAppOptions): Hono {
   const app = new Hono();
 
   app.get('/', (c) => {
-    const baseUrl = new URL(c.req.url).origin;
-    return c.html(landingHtml(baseUrl, sellerAddress));
+    return c.html(landingHtml(requestBaseUrl(c), sellerAddress));
   });
 
   app.get('/llms.txt', (c) => {
-    const baseUrl = new URL(c.req.url).origin;
-    return c.body(llmsTxt(baseUrl, sellerAddress), 200, {
+    return c.body(llmsTxt(requestBaseUrl(c), sellerAddress), 200, {
       'Content-Type': 'text/plain; charset=utf-8',
     });
   });

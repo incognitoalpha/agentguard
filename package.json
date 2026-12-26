@@ -31,6 +31,7 @@
     "attack": "tsx scripts/attack.ts",
     "tc25": "tsx scripts/tc25-facilitator-down.ts",
     "tc26": "tsx scripts/tc26-fresh-clone.ts",
+    "public:check": "tsx scripts/public-check.ts",
     "contracts:test": "tsx --test --test-concurrency=1 contracts/tests/policy.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },

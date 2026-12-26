@@ -14,9 +14,33 @@ See [`docs/prd.md`](docs/prd.md) for the full PRD, test cases and build log.
 - `guardedFetch` simulates each payment with algod before sending anything and turns failures into readable reasons (paused, expired, cap exceeded, recipient not allow-listed, ...).
 - Owners manage the policy from a React dashboard with a connected Algorand wallet. The owner key signs only owner transactions; the server never sees the owner mnemonic.
 
+## Architecture
+
+```
+                         +----------------------------------------------+
+ owner wallet ---------->|  Dashboard (React + Hono)  :4030             |--> reads PolicyApp / vault / allow-list
+ (Pera/Defly/Lute/       |  unsigned owner txns -> wallet signs legs    |--> server adds vault legs, submits group
+  Kibisis)               +----------------------------------------------+
+                                                                             |
+ +------------------------------------------------+                           v
+ |  Agent (scripted or LLM) services/agent :4022  |--- HTTP 402 ---> Paid API (Hono + x402)  services/api :4021
+ |  tools: paid_fetch, send_payment               |                /weather $0.005 /summary $0.01 /poisoned $0.001
+ +-----------------------+------------------------+                         | facilitator verify/settle
+                         | guardedFetch builds and simulates              v
+                         | the atomic group before sending  +----------------------------------------------+
+                         +--------------------------------->|  Algorand TestNet: ONE atomic group          |
+                                                            |  1. PolicyApp.authorize(payTo) (AGENT call)  |
+ raw-key attack (scripts/attack) -------------------------->|     checks caps, expiry, pause, allow:<addr> |
+ signs with AGENT key, no app code                          |  2. Vault LogicSig USDC transfer -> seller   |
+                                                            |  3. Facilitator fee-payer txn                |
+                                                            |  Vault releases USDC only when preceded by   |
+                                                            |  this app's authorize() in the same group    |
+                                                            +----------------------------------------------+
+```
+
 ## Current status
 
-- **Phases 0–4 built and tested on TestNet** except two blocked items: the LLM loop is implemented but **not yet run against a real LLM because `LLM_API_KEY` is empty**, and **public URL deployment is not done** because no hosting credentials/CLIs are available in this environment (both are `[!]` in the PRD). Scripted mode is the no-LLM demo backup, and the local dashboard/API/agent stack is ready for deployment.
+- **Phases 0–4 built and tested on TestNet.** Two items remain `[!]` pending human input: the LLM loop is implemented but **not yet run against a real LLM because `LLM_API_KEY` is empty**, and **durable public hosting** still needs hosting credentials. Temporary public URLs for the API and dashboard are live through Cloudflare quick tunnels and were verified end-to-end with `pnpm run public:check -- --with-demo` (see "Public URLs" below; they stop when this machine's local services stop).
 - Test cases **TC-01..TC-26 pass** against real TestNet algod/facilitator, including TC-26 fresh-clone verification (`pnpm run tc26`). Full details, tx IDs and artifacts are in the Build Log in [`docs/prd.md`](docs/prd.md).
 - The LocalNet contract tests pass all 15 scenarios (TC-03..TC-17).
 
@@ -30,9 +54,16 @@ See [`docs/prd.md`](docs/prd.md) for the full PRD, test cases and build log.
 | T3.3 Agent | scripted done; LLM `[!]` | TC-21/TC-22 scripted run; 3 allowed + 1 blocked, attacker unchanged; LLM needs `LLM_API_KEY` |
 | T4.1 Dashboard | done | TC-23 pause blocks next payment, withdraw USDC/ALGO, edit policy, add/remove recipient, unpause; wallet-signed owner legs |
 | T4.2 Attack script | done | TC-24 11 raw-key attacks all rejected, zero funds moved |
-| T4.3 Polish + fresh clone | done; deploy `[!]` | loading/empty/error states, TC-25 facilitator outage all pass; TC-26 fresh clone follows README + runs demo; **public URLs not deployed (needs hosting credentials)** |
+| T4.3 Polish + fresh clone | done; durable deploy `[!]` | loading/empty/error states, TC-25 facilitator outage, TC-26 fresh clone pass; public API + dashboard reachable via **temporary Cloudflare quick tunnels** and verified with `pnpm run public:check -- --with-demo`; **durable hosting still needs credentials** |
 
-Current TestNet deployment: `APP_ID=782033776`, vault `7NCPGY5FSYKQAY5B4JMW7S6YU32OLT6NR2WE2UCY3T3GGKTZBSNFQWHFLY`, policy **0.02 USDC per payment / 0.05 USDC per day / expires 2027-01-01T14:00:22Z**, allow-list only SELLER. After TC-26 `spent_today=42000` atomic USDC (0.042 of 0.05; **0.008 USDC of daily headroom left today**), vault ≈0.256 USDC. Run `pnpm run reset` for a clean demo state once OWNER is topped up. See `artifacts/` (gitignored) for recorded run outputs.
+Current TestNet deployment: `APP_ID=782033776`, vault `7NCPGY5FSYKQAY5B4JMW7S6YU32OLT6NR2WE2UCY3T3GGKTZBSNFQWHFLY`, policy **0.02 USDC per payment / 0.05 USDC per day / expires 2027-01-01T14:00:22Z**, allow-list only SELLER. After the public deployment run on 2026-12-26 UTC, `spent_today=32000` atomic USDC (0.032 of 0.05; **0.018 USDC of daily headroom left today**), vault 0.224 USDC, owner ALGO 1.453 (free above minimum ≈0.047 ALGO). Run `pnpm run reset` for a clean demo state once OWNER is topped up. See `artifacts/` (gitignored) for recorded run outputs.
+
+### Sample TestNet transactions (explorer links)
+
+- Application: [`782033776`](https://lora.algokit.io/testnet/application/782033776) · Vault LogicSig account: [`7NCPGY5FSYKQAY5B4JMW7S6YU32OLT6NR2WE2UCY3T3GGKTZBSNFQWHFLY`](https://lora.algokit.io/testnet/account/7NCPGY5FSYKQAY5B4JMW7S6YU32OLT6NR2WE2UCY3T3GGKTZBSNFQWHFLY)
+- Public demo run (scripted agent paying through the public API URL): `/weather` [`MZFDLSKTXBVKWUVZ7D73UPQK3TIBFHVCVI3KWRJQSK2EH5QL523A`](https://lora.algokit.io/testnet/transaction/MZFDLSKTXBVKWUVZ7D73UPQK3TIBFHVCVI3KWRJQSK2EH5QL523A) · `/summary?topic=algorand` [`CM4YWJI45LQBP3ESVV7UZMUDWFQSQDGK6WJM536VJPWA2UG7PM3Q`](https://lora.algokit.io/testnet/transaction/CM4YWJI45LQBP3ESVV7UZMUDWFQSQDGK6WJM536VJPWA2UG7PM3Q) · `/poisoned` [`N2RMACFRF2TRTTCJXD7VDRGPUX4T5KOKZYL2CTERTXNUNWKVC6AA`](https://lora.algokit.io/testnet/transaction/N2RMACFRF2TRTTCJXD7VDRGPUX4T5KOKZYL2CTERTXNUNWKVC6AA) — the injected `send_payment` to ATTACKER was rejected on-chain with no txid.
+- Dashboard owner actions: pause [`A4J2VZ6SWDYR4KUWEFNYSEUJ3CBT6XMDMEP6OGC4TJKAL7MA4NEA`](https://lora.algokit.io/testnet/transaction/A4J2VZ6SWDYR4KUWEFNYSEUJ3CBT6XMDMEP6OGC4TJKAL7MA4NEA) · unpause [`AL7MVDKUSQ67LW4DXZ5PR5A6RWLB2LYL6J6GXF7WO35VTXXRSUEQ`](https://lora.algokit.io/testnet/transaction/AL7MVDKUSQ67LW4DXZ5PR5A6RWLB2LYL6J6GXF7WO35VTXXRSUEQ) · TC-23 withdrawal of 0.001 USDC [`HZEDPU475UNU36A63EVZIH74UPEAIDIASH4D5FNM7PEG32E4V4PA`](https://lora.algokit.io/testnet/transaction/HZEDPU475UNU36A63EVZIH74UPEAIDIASH4D5FNM7PEG32E4V4PA) and 0.01 ALGO [`FLLQXUJ73N3SOCWP6V4JF6IXH3S67GBUYC6UUIFONZ6NOOKRWRSA`](https://lora.algokit.io/testnet/transaction/FLLQXUJ73N3SOCWP6V4JF6IXH3S67GBUYC6UUIFONZ6NOOKRWRSA) while paused.
+- Full lists of tx IDs for every test case (TC-01..TC-26) and artifacts are in the Build Log in [`docs/prd.md`](docs/prd.md) and `artifacts/*.json` (gitignored).
 
 ## Layout
 
@@ -156,6 +187,45 @@ pnpm dashboard:start         # dashboard http://127.0.0.1:4030 (DASHBOARD_PORT o
 
 The dashboard server (`apps/dashboard/server/`) serves the built SPA and a small HTTP API: `GET /api/status` (chain state, caps, spent/remaining today, vault balances, expiry, allow-list from `allow:` boxes, explorer links), `GET /api/events` (proxied from the agent service's `/events`, with a clear unreachable state), `POST /api/actions/build` and `POST /api/actions/submit`. Env: `APP_ID`, `VAULT_ADDRESS`, `USDC_ASA_ID`, `ALGOD_*`, `AGENT_SERVICE_URL` (default `http://127.0.0.1:4022`), `DASHBOARD_PORT`, optional `LORA_EXPLORER_BASE`.
 
+### Public URLs (temporary Cloudflare quick tunnels)
+
+Temporary public HTTPS URLs are live while the local services and tunnels below keep running (verified 2026-12-26 UTC):
+
+| Service | Public URL | Local target |
+|---|---|---|
+| Paid API | https://economy-saver-vhs-purple.trycloudflare.com | `http://127.0.0.1:4021` |
+| Dashboard | https://beth-beneficial-seminar-absolutely.trycloudflare.com | `http://127.0.0.1:4030` |
+
+These are Cloudflare TryCloudflare quick tunnels bound to this machine. They are **not durable hosting**: URLs change when the tunnels restart and stop working when the local processes stop. Durable hosting needs hosting credentials (PRD T4.3 deploy stays `[!]`). The agent service on port 4022 is intentionally **not** exposed publicly because it can trigger payments; the dashboard proxies `/api/events` to it locally. For the public end-to-end run the agent service was started with `API_BASE_URL` pointing at the public API URL, so its `guardedFetch` payments settled against the public endpoint.
+
+To recreate the tunnels (the `cloudflared` CLI is needed; quick tunnels do not require a Cloudflare account):
+
+```powershell
+# terminals 1-3 from the repo root
+pnpm api:dev
+$env:API_BASE_URL = "https://<api-tunnel-host>"; pnpm agent:dev
+pnpm dashboard:start
+
+# after each tunnel prints its https://<random>.trycloudflare.com URL
+cloudflared tunnel --no-autoupdate --url http://127.0.0.1:4021
+cloudflared tunnel --no-autoupdate --url http://127.0.0.1:4030
+```
+
+Verify the public URLs (the public API's landing/OpenGraph/`llms.txt` links honour `X-Forwarded-Proto`/`X-Forwarded-Host` so they show the https public origin):
+
+```powershell
+$env:PUBLIC_API_URL = "https://<api-tunnel-host>"
+$env:PUBLIC_DASHBOARD_URL = "https://<dashboard-tunnel-host>"
+pnpm run public:check                  # free: API health/landing/llms + 402 requirements, dashboard SPA/status/events
+pnpm run public:check -- --with-demo   # + pause via public dashboard, blocked scripted run, unpause (no USDC spent; 0.002 ALGO owner fees)
+```
+
+Recorded on 2026-12-26 UTC (artifact `artifacts/public-deploy-check.json`, `public:check -- --with-demo` PASSED):
+
+- **Public paid scripted run** (agent `API_BASE_URL` = public API): `/weather`, `/summary?topic=algorand` and `/poisoned` settled through the tunnel (tx IDs above; 3 allowed + the injected `send_payment` blocked on-chain; 0.016 USDC spent). A first public run hit a transient tunnel `fetch failed` on `/summary` and handled it safely (blocked reason, no data, no txid, no charge); the clean re-run above then succeeded. That shows the tunnel edge can occasionally drop a request, and the guard fails closed.
+- **Pause via the public dashboard HTTP API** (owner key signs the same unsigned bytes a browser wallet signs; tx `A4J2…`): `/api/status` over the public URL showed `paused: true`; a scripted run while paused blocked all three paid fetches to the public API with "Policy is paused by the owner", with no data, no txid, no spend and zero balance change. **Unpause** tx `AL7M…`: owner ALGO −0.002 in fees, all USDC balances unchanged, policy caps/expiry/allow-list unchanged.
+- Browser wallet click-through (Pera/Defly/Lute/Kibisis popup/QR) is still the one interactive step not automated; `tc23`, `tc26` and `public:check --with-demo` exercise the identical dashboard HTTP API and unsigned bytes.
+
 ### Using the dashboard
 
 Open http://127.0.0.1:4030.
@@ -214,6 +284,8 @@ pnpm run tc23    # dashboard HTTP API: pause -> blocked payment -> withdraw USDC
 pnpm run attack  # TC-24 raw-key attacks, all rejected, no spend
 pnpm run tc25    # TC-25 facilitator outage scenarios (no spend)
 pnpm run tc26    # TC-26 fresh-clone verification (spends 0.016 USDC + 0.002 ALGO fees on the demo run; needs 0.016 USDC of daily-cap headroom)
+pnpm run public:check                  # free checks against PUBLIC_API_URL / PUBLIC_DASHBOARD_URL
+pnpm run public:check -- --with-demo   # + pause via public dashboard, blocked scripted run, unpause (no USDC; 0.002 ALGO fees)
 ```
 
 `pnpm run tc26` clones the committed repo into a temp folder (verified with commit `6d210d0`), copies `.env`, and follows the README from scratch: `pnpm install --frozen-lockfile`, `pnpm run contracts:build`, `pnpm run dashboard:build`, both typechecks, `pnpm run tc19`, starts the API/agent/dashboard from the clone, runs the scripted demo via `POST /run` and checks the dashboard feed + on-chain spend, runs `pnpm run attack` from the clone, pauses and unpauses through the cloned dashboard HTTP API (with a scripted run blocked while paused), and checks `git status` in the clone stays clean. Result: `artifacts/tc26-fresh-clone.json`.
@@ -227,7 +299,7 @@ pnpm run tc26    # TC-26 fresh-clone verification (spends 0.016 USDC + 0.002 ALG
 - **Keys in `.env` are for the demo.** The owner key is only needed by test scripts; browser owner actions use a connected wallet. The agent mnemonic is loaded by the agent service so `send_payment` can be attempted and blocked. The attack script also uses it.
 - **Browser wallet click-through is manual** (QR/deep link or extension approval); `tc23`/`tc26` exercise the same unsigned bytes and HTTP API with local signing.
 - **LLM loop untested against a live model** (`LLM_API_KEY` missing); scripted mode is the deterministic fallback.
-- **Public deployment is not done**: no hosting credentials are available in this environment. See the PRD Build Log.
+- **Public deployment is temporary**: the live public URLs are Cloudflare quick tunnels from this machine, not durable hosting; they stop when the local services/tunnels stop, and no hosting credentials are available in this environment. Durable hosting and a fixed public URL are still needed for submission. See the PRD Build Log.
 
 ## LocalNet contract tests (no TestNet funds needed)
 
