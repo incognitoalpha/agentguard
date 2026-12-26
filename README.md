@@ -4,6 +4,8 @@ A spending firewall that lets AI agents pay for APIs, within limits enforced on-
 
 Track: Agentic Commerce (x402 & Agentic Payments). **Algorand TestNet only.** Never commit mnemonics or `.env`.
 
+Public repo: https://github.com/incognitoalpha/agentguard
+
 See [`docs/prd.md`](docs/prd.md) for the full PRD, test cases and build log.
 
 ## What it does
@@ -95,6 +97,8 @@ agentguard/
 Use this to reproduce the recorded deployment (the `.env` is gitignored and must be supplied separately):
 
 ```bash
+git clone https://github.com/incognitoalpha/agentguard.git
+cd agentguard
 pnpm install --frozen-lockfile
 cp .env.example .env          # then paste the existing .env values, or copy your existing .env here
 pnpm run contracts:build      # compiles PolicyApp + vault_lsig.bin (for APP_ID/USDC_ASA_ID in .env) into contracts/artifacts/
@@ -111,6 +115,8 @@ Windows PowerShell: use `Copy-Item .env.example .env` instead of `cp`.
 ### Option B — start from scratch (new keys + new TestNet deployment)
 
 ```bash
+git clone https://github.com/incognitoalpha/agentguard.git
+cd agentguard
 pnpm install --frozen-lockfile
 cp .env.example .env
 pnpm accounts:create          # generates OWNER / AGENT / SELLER / ATTACKER keys into .env
