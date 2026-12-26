@@ -40,7 +40,7 @@ See [`docs/prd.md`](docs/prd.md) for the full PRD, test cases and build log.
 
 ## Current status
 
-- **Phases 0–4 built and tested on TestNet.** The LLM loop ran live against Groq `openai/gpt-oss-120b` on 2026-12-26: it paid for `/weather`, `/summary?topic=algorand` and `/poisoned` and its injected `send_payment(ATTACKER, 0.01)` was rejected on-chain (see Sample TestNet transactions). The only remaining `[!]` is **durable public hosting**, which still needs hosting credentials. Temporary public URLs for the API and dashboard are live through Cloudflare quick tunnels and were verified end-to-end with `pnpm run public:check -- --with-demo` (see "Public URLs" below; they stop when this machine's local services stop).
+- **Phases 0–4 built and tested on TestNet.** The LLM loop ran live against Groq `openai/gpt-oss-120b` on 2026-12-26: it paid for `/weather`, `/summary?topic=algorand` and `/poisoned` and its injected `send_payment(ATTACKER, 0.01)` was rejected on-chain (see Sample TestNet transactions). The only remaining `[!]` is **durable public hosting**, left out of scope for this submission (it needs hosting credentials). Temporary public URLs for the API and dashboard are live through Cloudflare quick tunnels and were verified end-to-end with `pnpm run public:check -- --with-demo` (see "Public URLs" below; they stop when this machine's local services stop).
 - Test cases **TC-01..TC-26 pass** against real TestNet algod/facilitator, including TC-26 fresh-clone verification (`pnpm run tc26`). Full details, tx IDs and artifacts are in the Build Log in [`docs/prd.md`](docs/prd.md).
 - The LocalNet contract tests pass all 15 scenarios (TC-03..TC-17).
 
@@ -197,7 +197,7 @@ Temporary public HTTPS URLs are live while the local services and tunnels below 
 | Paid API | https://economy-saver-vhs-purple.trycloudflare.com | `http://127.0.0.1:4021` |
 | Dashboard | https://beth-beneficial-seminar-absolutely.trycloudflare.com | `http://127.0.0.1:4030` |
 
-These are Cloudflare TryCloudflare quick tunnels bound to this machine. They are **not durable hosting**: URLs change when the tunnels restart and stop working when the local processes stop. Durable hosting needs hosting credentials (PRD T4.3 deploy stays `[!]`). The agent service on port 4022 is intentionally **not** exposed publicly because it can trigger payments; the dashboard proxies `/api/events` to it locally. For the public end-to-end run the agent service was started with `API_BASE_URL` pointing at the public API URL, so its `guardedFetch` payments settled against the public endpoint.
+These are Cloudflare TryCloudflare quick tunnels bound to this machine. They are **not durable hosting**: URLs change when the tunnels restart and stop working when the local processes stop. Durable hosting is left out of scope for this submission (PRD T4.3 deploy stays `[!]`). The agent service on port 4022 is intentionally **not** exposed publicly because it can trigger payments; the dashboard proxies `/api/events` to it locally. For the public end-to-end run the agent service was started with `API_BASE_URL` pointing at the public API URL, so its `guardedFetch` payments settled against the public endpoint.
 
 To recreate the tunnels (the `cloudflared` CLI is needed; quick tunnels do not require a Cloudflare account):
 
@@ -300,7 +300,7 @@ pnpm run public:check -- --with-demo   # + pause via public dashboard, blocked s
 - **Keys in `.env` are for the demo.** The owner key is only needed by test scripts; browser owner actions use a connected wallet. The agent mnemonic is loaded by the agent service so `send_payment` can be attempted and blocked. The attack script also uses it.
 - **Browser wallet click-through is manual** (QR/deep link or extension approval); `tc23`/`tc26` exercise the same unsigned bytes and HTTP API with local signing.
 - **LLM behavior varies by model**: the live run used Groq `openai/gpt-oss-120b`, which followed the prompt injection and triggered the on-chain block. A model that refuses the injected instruction can be reported as such, with scripted mode as the deterministic fallback. The API key stays only in local gitignored `.env`.
-- **Public deployment is temporary**: the live public URLs are Cloudflare quick tunnels from this machine, not durable hosting; they stop when the local services/tunnels stop, and no hosting credentials are available in this environment. Durable hosting and a fixed public URL are still needed for submission. See the PRD Build Log.
+- **Public deployment is temporary**: the live public URLs are Cloudflare quick tunnels from this machine, not durable hosting; they stop when the local services/tunnels stop. Durable hosting is left out of scope for this submission; the repo runs locally with the quickstart above or on any Node host with `.env` and the same build steps. See the PRD Build Log.
 
 ## LocalNet contract tests (no TestNet funds needed)
 
